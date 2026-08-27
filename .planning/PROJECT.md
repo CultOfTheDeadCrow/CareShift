@@ -34,9 +34,11 @@ entitlement and can decide which parent claims a given sick day.
 - [ ] Alert when a parent approaches the per-parent overall cap
 - [ ] Reminder when a logged sick day has no doctor's note or is not yet submitted
 - [ ] Backfill sick days already taken earlier in the current year
-- [ ] Annual reset — counts are scoped to a calendar year
-- [ ] Manage children (add/edit; note when a child turns 12 and ages out)
+- [ ] Annual reset — counts are scoped to a calendar year (no destructive reset)
+- [ ] Manage children (add/edit/remove; optional birthdate)
 - [ ] Installable on a phone home screen and usable offline for viewing
+- [ ] Quick-log: two-tap sick-day entry from the home screen, defaults to today
+- [ ] Export / summary: per-child list of claimed days + paperwork status
 
 ### Out of Scope
 
@@ -52,6 +54,11 @@ entitlement and can decide which parent claims a given sick day.
 - Half-day logging — user did not need it
 - Integration with employer HR or Krankenkasse systems — manual status flags only
 - Fairness/"whose turn" balancing — this is quota tracking, not load balancing
+- Automatic age-12 aging-out (excluding days after the 12th birthday, notices) —
+  deferred to v2; v1 only stores an optional birthdate
+- Offline writes / mutation queue / sync engine — v1 is offline-for-viewing only;
+  writes require connectivity
+- Web push notifications — v1 alerts are in-app "needs attention" state only
 
 ## Context
 
@@ -71,12 +78,17 @@ entitlement and can decide which parent claims a given sick day.
 
 - **Platform**: Installable PWA (works on any phone, no app store) — user preference;
   build with a SPA framework and a clean API layer so a Capacitor wrapper stays cheap
-  if wanted later.
+  if wanted later. Keep it a pure static SPA (no SSR), call the backend over absolute
+  HTTPS URLs from env vars, isolate browser-only APIs behind a `platform/` module.
+- **Data residency**: Kids' sick-day data is GDPR Art. 9 special-category data —
+  backend must be EU-hosted. Chosen: Appwrite Cloud (Frankfurt).
 - **Data**: Shared server-side data behind one account so both phones stay in sync.
 - **Scope**: Single household, two parents — no multi-tenant or per-user auth needs
   beyond one shared login.
-- **Legal numbers**: Day limits and per-parent cap must be configurable (law changes
-  often); the app does not give legal advice.
+- **Legal numbers**: Day limits and per-parent cap must be configurable **and stored
+  per calendar year** (the 15/35 rule is temporary and reverts to 10/25 in 2027);
+  the app does not give legal advice.
+- **Dates**: Store dates as dates, never timestamps. Derive all quota counts on read.
 
 ## Key Decisions
 
@@ -86,8 +98,13 @@ entitlement and can decide which parent claims a given sick day.
 | One shared login, no per-user auth | Both parents are fine sharing; removes all account-management complexity | — Pending |
 | Count every logged day as one (no working-day math) | User explicitly chose simplicity over legal precision | — Pending |
 | Ignore public holidays | Not worth per-Bundesland complexity for this household | — Pending |
-| Configurable limits (15/child, 35/parent) | German rules change frequently | — Pending |
-| Track doctor's-note + submission status per entry | Needed to chase paperwork and file claims correctly | — Pending |
+| Configurable limits (15/child, 35/parent), stored per year | German rules change frequently; 15/35 reverts to 10/25 in 2027 | — Pending |
+| Track doctor's-note + submission status per illness episode | One Muster 21 covers a whole episode; per-day would be needless clicking | — Pending |
+| Backend: Appwrite Cloud, Frankfurt region | EU data residency for GDPR Art. 9 data; managed, free tier, no inactivity pause | — Pending |
+| Frontend: React 19 + Vite + vite-plugin-pwa + TanStack Query | Standard 2026 PWA stack; framework-portable data layer for later Capacitor | — Pending |
+| Warn but don't block on over-limit entries | Backfill and legal edge cases need to be recordable | — Pending |
+| Sick day entered as a date range (episode) | Matches real illness; days derived from the range | — Pending |
+| Shared account has one recovery email | Only viable reset path for a no-personal-identity shared login | — Pending |
 
 ## Evolution
 
@@ -107,4 +124,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-08-27 after initialization*
+*Last updated: 2026-08-27 after initialization and requirements decisions*
