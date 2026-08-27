@@ -122,13 +122,59 @@ Which phases cover which requirements. Populated during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| (to be filled by roadmap) | | |
+| ACCT-01 | Phase 1 | Pending |
+| ACCT-02 | Phase 1 | Pending |
+| ACCT-03 | Phase 1 | Pending |
+| ACCT-04 | Phase 1 | Pending |
+| ACCT-05 | Phase 1 | Pending |
+| CHILD-01 | Phase 1 | Pending |
+| CHILD-02 | Phase 1 | Pending |
+| CHILD-03 | Phase 1 | Pending |
+| CHILD-04 | Phase 1 | Pending |
+| CHILD-05 | Phase 1 | Pending |
+| LOG-01 | Phase 2 | Pending |
+| LOG-02 | Phase 2 | Pending |
+| LOG-03 | Phase 2 | Pending |
+| LOG-04 | Phase 2 | Pending |
+| LOG-05 | Phase 2 | Pending |
+| LOG-06 | Phase 2 | Pending |
+| LOG-07 | Phase 2 | Pending |
+| LOG-08 | Phase 2 | Pending |
+| LOG-09 | Phase 2 | Pending |
+| LOG-10 | Phase 2 | Pending |
+| DOC-01 | Phase 2 | Pending |
+| DOC-02 | Phase 2 | Pending |
+| DOC-03 | Phase 2 | Pending |
+| QUOTA-01 | Phase 3 | Pending |
+| QUOTA-02 | Phase 3 | Pending |
+| QUOTA-03 | Phase 3 | Pending |
+| QUOTA-04 | Phase 3 | Pending |
+| QUOTA-05 | Phase 3 | Pending |
+| QUOTA-06 | Phase 3 | Pending |
+| QUOTA-07 | Phase 3 | Pending |
+| CONF-01 | Phase 3 | Pending |
+| CONF-02 | Phase 3 | Pending |
+| CONF-03 | Phase 3 | Pending |
+| CONF-04 | Phase 3 | Pending |
+| ALERT-01 | Phase 3 | Pending |
+| ALERT-02 | Phase 3 | Pending |
+| ALERT-03 | Phase 3 | Pending |
+| ALERT-04 | Phase 3 | Pending |
+| PWA-01 | Phase 4 | Pending |
+| PWA-02 | Phase 4 | Pending |
+| PWA-03 | Phase 4 | Pending |
+| PWA-04 | Phase 4 | Pending |
+| EXP-01 | Phase 4 | Pending |
+| EXP-02 | Phase 4 | Pending |
 
 **Coverage:**
-- v1 requirements: 41 total
-- Mapped to phases: 0
-- Unmapped: 41 ⚠️
+- v1 requirements: 44 total
+- Mapped to phases: 44 ✓
+- Unmapped: 0
+
+*Note: the pre-roadmap count of 41 was a miscount — the nine categories total 44
+(ACCT 5, CHILD 5, LOG 10, DOC 3, QUOTA 7, CONF 4, ALERT 4, EXP 2, PWA 4).*
 
 ---
 *Requirements defined: 2026-08-27*
-*Last updated: 2026-08-27 after initial definition*
+*Last updated: 2026-08-27 after roadmap traceability mapping*
