@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 01
 current_phase_name: Shared Household Account
 status: executing
-stopped_at: Phase 01 context updated for backend change (Appwrite -> self-hosted PocketBase); replan needed
-last_updated: "2026-08-28T19:44:02.509Z"
+stopped_at: Completed 01-01-PLAN.md (Task 1 local-first, Task 3 full; Task 2 deferred)
+last_updated: "2026-08-28T21:05:45.406Z"
 last_activity: 2026-08-28
 last_activity_desc: Phase 01 execution started
-state_head: a11ca10f850a2049d92c7c436fceb520886bc81f
+state_head: d63b5bd180bcd9bf1aaced29cd2065162869a786
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 3
-  completed_plans: 0
+  completed_plans: 1
   percent: 0
 ---
 
@@ -28,8 +28,8 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 01 (Shared Household Account) — EXECUTING
-Plan: 1 of 3
-Status: Executing Phase 01
+Plan: 2 of 3
+Status: Ready to execute
 Last activity: 2026-08-28 — Phase 01 execution started
 
 Progress: [░░░░░░░░░░] 0%
@@ -54,6 +54,11 @@ Progress: [░░░░░░░░░░] 0%
 - Trend: —
 
 *Updated after each plan completion*
+**Per-Plan Metrics:**
+
+| Plan | Duration | Tasks | Files |
+|------|----------|-------|-------|
+| Phase 01 P01 | 32min | 2 tasks | 25 files |
 
 ## Accumulated Context
 
@@ -67,6 +72,8 @@ Recent decisions affecting current work:
 - Roadmap: Phase 1 carries the irreversible decisions — date-only column types, per-year limits rows, shared-account auth with multiple device sessions and one recovery email.
 - Roadmap: Cross-year date ranges are rejected at entry (LOG-05), so year scoping stays a plain `WHERE year = ?`; a New-Year illness is two episodes.
 - Roadmap: Quota counts are always derived on read from distinct calendar dates — no stored counters, no annual reset job.
+- [Phase 01]: Task 1 ran against local PocketBase (127.0.0.1:8090) instead of the VPS; Task 2 (Cloudflare Pages + phone verification) deferred entirely — PROJECT.md 'Phase 1 dev proceeds local-first' decision — VPS DNS/SSH and Cloudflare Pages project not yet provisioned
+- [Phase 01]: Observed PocketBase users-collection authToken.duration default is 432000s (5 days), not 7d/14d as sources disagreed — Directly measured against a fresh local PocketBase v0.40.1 instance before applying the 90-day override migration; resolves 01-RESEARCH.md Open Question 1
 
 ### Pending Todos
 
@@ -81,6 +88,7 @@ None yet.
 - REQUIREMENTS.md originally stated 41 v1 requirements; the actual count is 44. Corrected in the traceability section.
 - Phase 3 is the highest-risk area: the quota engine needs year-boundary, DST (29 Mar / 25 Oct 2026), non-EU `TZ`, overlap and limit-boundary fixtures before it can be trusted.
 - Phase 4 needs a real iPhone for install, offline and update-flow testing — secure the device before that phase begins.
+- Phase 1 not yet verifiable end-to-end: Task 2 (Cloudflare Pages publish + real phone cross-origin sign-in) fully deferred, and Task 1's VPS/Traefik/pb_data-container-recreate criteria are unverified — a follow-up plan must provision the Hetzner VPS + Cloudflare Pages and re-run these.
 
 ## Deferred Items
 
@@ -92,6 +100,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-08-28T18:52:30.316Z
-Stopped at: Phase 01 context updated for backend change (Appwrite -> self-hosted PocketBase); replan needed
-Resume file: .planning/phases/01-shared-household-account/01-CONTEXT.md
+Last session: 2026-08-28T21:05:45.396Z
+Stopped at: Completed 01-01-PLAN.md (Task 1 local-first, Task 3 full; Task 2 deferred)
+Resume file: None

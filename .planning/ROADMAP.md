@@ -42,12 +42,12 @@ Decimal phases appear between their surrounding integers in numeric order.
   3. A child added on one phone appears on the other; a child can carry an optional birthdate, be renamed, have its birthdate changed, and be removed from the active list without its record being erased.
   4. A forgotten password can be reset (v1: manually via the PocketBase Admin UI, keyed by the account's recovery email — no automated email flow required, per 01-CONTEXT.md D-08), and the reset credentials work on both phones.
 
-**Plans**: 3 plans
+**Plans**: 1/3 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 01-01-PLAN.md — Tracer: one shared login end to end, browser to self-hosted PocketBase on the VPS, published on Cloudflare Pages, with the SDK-seam / quota-literal / date-as-string conventions locked
+- [x] 01-01-PLAN.md — Tracer: one shared login end to end, browser to self-hosted PocketBase on the VPS, published on Cloudflare Pages, with the SDK-seam / quota-literal / date-as-string conventions locked
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -156,7 +156,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Shared Household Account | 0/3 | Planned | - |
+| 1. Shared Household Account | 1/3 | In Progress|  |
 | 2. Sick-Day Logging & Paperwork | 0/TBD | Not started | - |
 | 3. Quota Overview, Limits & Alerts | 0/TBD | Not started | - |
 | 4. Home-Screen App, Offline Viewing & Year Summary | 0/TBD | Not started | - |
