@@ -1,0 +1,150 @@
+# CareShift PocketBase — Deploy Runbook
+
+## STATUS: local-first pass (2026-08-28)
+
+**The Foundry VTT / Traefik convention section below is an UNVERIFIED TEMPLATE.**
+It was authored without shell access to the Hetzner VPS, per the recorded
+decision in `PROJECT.md` ("Phase 1 dev proceeds local-first"). Everything in
+this file describing the VPS/Traefik/Podman-quadlet deployment MUST be checked
+against the VPS's actual, already-running Foundry VTT container definition and
+Traefik provider config before the first real production deploy. Do not treat
+`deploy/careshift-pocketbase.container` as ready to run as-is on the VPS.
+
+This pass instead ran PocketBase v0.40.1 as a **local binary** on the developer
+machine (`./pocketbase serve`), against which the SPA was built and manually
+verified. The VPS deploy, Traefik routing, and Cloudflare Pages publish are
+deferred to a follow-up plan — see "Deferred to follow-up plan" below.
+
+## Two distinct credentials (Pitfall B)
+
+PocketBase has **two separate auth collections that must never be conflated**:
+
+1. **The PocketBase superuser** (`_superusers` collection) — created once via
+   `./pocketbase superuser upsert <email> <password>` (or the first-run setup
+   URL). This is the **VPS owner's own credential**, used only to sign in to
+   the Admin UI at `/_/`. It is never shared with the household.
+2. **The shared `users` record** — one row in the built-in `users` auth
+   collection, created via the Admin UI (or, as done in this local-first pass,
+   directly via `POST /api/collections/users/records`). This is the household
+   credential **both parents** use to sign in to the app. It has no Admin UI
+   access.
+
+D-08's manual password-reset path uses credential (1) to edit a record in
+credential (2)'s collection, from the Admin UI.
+
+## Observed `authToken.duration` default (closes Open Question 1)
+
+Before applying the `1756400000_users_token_duration.js` migration, the
+freshly-created `users` collection's observed default was:
+
+```
+authToken.duration = 432000   // 5 days, in seconds
+```
+
+This was confirmed by starting a fresh local PocketBase v0.40.1 instance
+without the migration present, then reading the `users` collection's
+`authToken` config via `GET /api/collections/users` as the superuser. Neither
+of the two candidate values (7 or 14 days) that 01-RESEARCH.md's sources
+disagreed on was correct — the actual default is 5 days, far too short for
+"log in once per phone, stay in" (ACCT-02). This confirms the decision to set
+it explicitly via migration rather than relying on the shipped default; after
+the migration is applied, `authToken.duration = 7776000` (90 days).
+
+## CORS is a browser control, not the access boundary
+
+`--origins` on the PocketBase serve command controls which browser origins
+receive CORS headers on cross-origin requests. It is **not** an authorization
+boundary — a request sent without a browser (curl, Postman, a malicious
+script running server-side) ignores CORS entirely. The actual access control
+is the collection API rules (`@request.auth.id != ""`), added per-collection
+in plan 01-03. Task 1 (this pass) sets `--origins` to the local dev origin
+only (`http://localhost:5173`); Task 2 (deferred) widens this to the
+Cloudflare Pages production origin and the `*.pages.dev` preview wildcard once
+those exist.
+
+## Admin UI hardening (T-01-02)
+
+The PocketBase Admin UI (`/_/` path) is the highest-privilege surface in the
+system and must not be exposed on the public subdomain without restriction.
+**Deferred — needs VPS**: once Traefik routes the real subdomain, add an IP
+allowlist or basic-auth middleware on the `/_/` path, using whatever
+middleware form the VPS's existing Traefik config already uses. Not
+applicable to the local-first pass (PocketBase is only reachable at
+`127.0.0.1:8090` on the developer's own machine).
+
+## Backup procedure
+
+`pb_data/` is a single SQLite database file plus its WAL/SHM siblings. Backup
+is a host-local copy of that directory — **never** a copy to a third-party
+sync service or object store (D-20; this is GDPR Art. 9 special-category
+child health data). On the VPS this means a local `cp -r` or `rsync` to
+another path on the same host (or another host under the same operator's
+control), not Dropbox/iCloud/S3/etc.
+
+## Local development (this pass)
+
+PocketBase runs as a plain local binary, not yet containerized/deployed:
+
+```bash
+./pocketbase serve --http=127.0.0.1:8090 --origins="http://localhost:5173"
+```
+
+`pocketbase` (the downloaded binary) and `pb_data/` are both gitignored —
+they are local runtime artifacts, not source.
+
+### Environment variables — manual step required
+
+**This environment's own permission configuration blocks the agent from
+writing any `.env*` file** (a `Read(.env.*)` deny rule in the global Claude
+Code settings cascades to a write refusal, by design — see
+`01-01-SUMMARY.md` "Deviations from Plan" for the full explanation). As a
+result, `.env.example` and `.env.local` — both listed as deliverables in
+`01-01-PLAN.md` — were **not created** in this pass. Create them yourself:
+
+`.env.example` (commit this, no real values):
+```
+VITE_PB_URL=
+PB_SSH_HOST=
+```
+
+`.env.local` (gitignored, your own machine only):
+```
+VITE_PB_URL=http://127.0.0.1:8090
+PB_SSH_HOST=
+```
+
+Until `.env.local` exists, export `VITE_PB_URL` in your shell before running
+`npm run dev` / `npm run build` / `npm test` — Vite's env loader gives
+existing shell environment variables priority over `.env` files, so this is
+functionally equivalent for local development:
+
+```bash
+export VITE_PB_URL=http://127.0.0.1:8090
+npm run dev
+```
+
+`PB_SSH_HOST` has no value yet — it names the Hetzner VPS SSH target, which
+is part of the deferred VPS-provisioning work below.
+
+## Deferred to follow-up plan
+
+The following still need to happen, in order, before Phase 1's success
+criteria (two real phones, over the public internet) can be verified:
+
+1. **Provision the Hetzner VPS side**: DNS A/AAAA record for the chosen
+   PocketBase subdomain, non-interactive SSH access from the developer
+   machine, and on-VPS inspection of Foundry VTT's existing Podman/Traefik
+   convention (per this file's "UNVERIFIED TEMPLATE" warning above).
+2. **Deploy PocketBase to the VPS**: build the `Dockerfile` image, reconcile
+   `deploy/careshift-pocketbase.container` against Foundry's actual
+   convention, bring it up behind Traefik with a real Let's Encrypt
+   certificate, and re-create the two credentials there (they do NOT carry
+   over from local dev — the local `pb_data` is a throwaway dev database).
+3. **Re-run Task 1's deferred acceptance criteria** against the real VPS
+   instance: the `pb_data` volume survives `podman stop && podman rm` +
+   recreate from the unit, and the health/auth checks pass over public HTTPS.
+4. **Execute Task 2 in full** (currently entirely skipped in this pass):
+   create the Cloudflare Pages project, add `public/_redirects` and
+   `.nvmrc`, widen PocketBase's `--origins` to the Pages production +
+   preview-wildcard origins, and confirm sign-in from a real phone on mobile
+   data.

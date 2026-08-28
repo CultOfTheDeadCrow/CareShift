@@ -1,0 +1,54 @@
+# Podman Quadlet unit for the PocketBase server (D-21).
+#
+# STATUS: UNVERIFIED TEMPLATE — see deploy/README.md "VPS deployment (unverified
+# template)" section. This file was authored without shell access to the Hetzner
+# VPS and without having inspected the existing Foundry VTT container definition
+# or Traefik provider config. Before the first real deploy, a human with VPS
+# access MUST:
+#   1. Inspect how Foundry VTT is already run (bare `podman run`, podman-compose,
+#      or a Quadlet like this one) and how Traefik discovers it.
+#   2. Reconcile this file's [Container]/Traefik-label section against whatever
+#      convention Foundry actually uses, rather than assuming label-based
+#      Traefik discovery via the Docker/Podman-socket provider (assumed below).
+#
+# Install as ~/.config/containers/systemd/careshift-pocketbase.container
+# (rootless Quadlet), then `systemctl --user daemon-reload && systemctl --user
+# start careshift-pocketbase`.
+
+[Unit]
+Description=CareShift PocketBase server
+After=network-online.target
+
+[Container]
+Image=careshift-pocketbase:latest
+ContainerName=careshift-pocketbase
+
+# pb_data MUST be a persisted volume — it holds every application row AND the
+# applied-migrations ledger (_migrations table). Losing this mount on a
+# container recreate silently wipes the whole database (Pitfall C).
+Volume=careshift-pocketbase-data.volume:/pb/pb_data
+
+# Restrict CORS to real origins rather than PocketBase's allow-all default.
+# Task 1 (this pass, local-first): dev origin only. Task 2 (deferred — needs
+# VPS + Cloudflare Pages) widens this to the Pages production origin and the
+# *.pages.dev preview wildcard.
+Exec=/pb/pocketbase serve --http=0.0.0.0:8090 --origins=http://localhost:5173
+
+# ASSUMED [UNVERIFIED]: label-based Traefik discovery via the Docker-API-compatible
+# Podman socket, mirroring a common Podman+Traefik pattern. Replace with whatever
+# Foundry VTT's Traefik config actually uses (label-based vs. static/file-provider).
+Label=traefik.enable=true
+Label=traefik.http.routers.careshift-pb.rule=Host(`REPLACE_WITH_POCKETBASE_SUBDOMAIN`)
+Label=traefik.http.routers.careshift-pb.tls.certresolver=REPLACE_WITH_EXISTING_LETSENCRYPT_RESOLVER_NAME
+Label=traefik.http.services.careshift-pb.loadbalancer.server.port=8090
+
+# ASSUMED [UNVERIFIED]: Traefik reaches the container over whatever network
+# Foundry's Traefik setup already uses. If Traefik and this container must
+# share a user-defined network, add it here to match.
+# Network=REPLACE_WITH_EXISTING_TRAEFIK_NETWORK
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=default.target
