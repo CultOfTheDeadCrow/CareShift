@@ -1,7 +1,8 @@
 # Phase 1: Shared Household Account - Context
 
 **Gathered:** 2026-08-27
-**Status:** Ready for planning
+**Updated:** 2026-08-28 — backend decision changed (Appwrite Cloud → self-hosted PocketBase)
+**Status:** Ready for planning (replan required — prior 01-01/01-02 plans assumed Appwrite)
 
 <domain>
 ## Phase Boundary
@@ -10,20 +11,25 @@ Phase 1 stands up the EU-hosted backend and the one shared household account, an
 locks the data-model decisions that are expensive to reverse.
 
 **In scope:**
-- Appwrite Cloud (Frankfurt) project: Auth + Databases, schema defined as `appwrite.json`.
-- One shared account (email + password), provisioned once in the Appwrite console.
-- Login screen; persistent session across app restarts on each device; sign-out reachable
-  from any screen that ends the current device's session.
-- Concurrent device sessions on the one credential (signing in on phone B does not sign
-  phone A out).
-- Password reset through the account's email (Appwrite built-in recovery flow).
+- Self-hosted PocketBase (single Go binary + embedded SQLite) running in a Podman
+  container on the user's existing Hetzner VPS, behind the VPS's existing Traefik
+  reverse proxy on a new subdomain.
+- One shared account (email + password) in PocketBase's `users` auth collection,
+  provisioned once via the PocketBase Admin UI.
+- Login screen; persistent session across app restarts on each device; sign-out
+  reachable from any screen that ends the current device's local session.
+- Concurrent device sessions on the one credential (signing in on phone B does not
+  sign phone A out).
+- Password reset for v1 is a **manual** path (see D-08) — no automated email required.
 - Children management: add (name, optional birthdate), rename, set/change/clear birthdate,
   soft-remove (archive) with the record preserved, restore an archived child, see the list.
-- `src/api/*` wrapper module over the Appwrite SDK; framework-agnostic app-owned DTO types.
+- `src/api/*` wrapper module over the PocketBase JS SDK; framework-agnostic app-owned DTO
+  types.
 - Bare SPA deployed to Cloudflare Pages (real HTTPS URL) — **no** service worker / PWA yet.
-- Collections + conventions locked for later phases: date-as-string columns, client-generated
-  UUID document IDs, Appwrite `$createdAt`/`$updatedAt`, year-scoped `year_configs`
-  (seeded 2026 = 15/35), two seeded `parents` rows.
+- Collections + conventions locked for later phases: date-as-string columns, a resolved
+  record-ID/idempotency strategy (see Claude's Discretion / Research), PocketBase's
+  `created`/`updated` system fields, year-scoped `year_configs` (seeded 2026 = 15/35), two
+  seeded `parents` rows.
 
 **Out of scope (later phases):**
 - Any sick-day logging / entries CRUD (Phase 2).
@@ -31,6 +37,7 @@ locks the data-model decisions that are expensive to reverse.
 - Service worker, offline viewing, install prompt, update flow, PWA manifest polish (Phase 4).
 - Age-12 eligibility logic / "ages out" display (v2 — AGE-01..03).
 - "Sign out all devices", stale-edit 409 guard, password-strength UI hardening (later/polish).
+- Automated SMTP-based password-recovery email (deferred — see D-08 and Deferred Ideas).
 
 </domain>
 
@@ -39,81 +46,117 @@ locks the data-model decisions that are expensive to reverse.
 
 ### Backend Platform & Architecture
 
-- **D-01:** Backend is **Appwrite Cloud, Frankfurt region**. Confirms `PROJECT.md` Key
-  Decisions over the research docs (`STACK.md`, `ARCHITECTURE.md`, `SUMMARY.md`) and the
-  `.claude/CLAUDE.md` stack table, which all still describe **Supabase + a custom thin API
-  server**. Those documents are now stale on the backend choice and the "one thin JSON API
-  service + SQLite" architecture — see Deferred Ideas for the doc-update follow-up.
+- **D-01 (CHANGED 2026-08-28):** Backend is **self-hosted PocketBase**, running as a
+  container on the user's existing **Hetzner VPS** (smallest available tier, already
+  running Foundry VTT). This **supersedes** the prior Appwrite Cloud (Frankfurt) decision.
+  — **Why changed:** Appwrite Inc. is US-incorporated (Delaware); while Appwrite Cloud can
+  pin project *data* to Frankfurt, the *company* remains subject to the US CLOUD Act — the
+  same structural caveat as Supabase/AWS/GCP. Self-hosting removes any third-party company
+  from the data path entirely, which is a stronger fit for GDPR Art. 9 child health data.
+  Self-hosted Appwrite was considered and rejected: its multi-container Docker stack
+  (API + MariaDB + Redis + storage/functions runtime, 2+ CPU / 4GB+ RAM recommended) risks
+  resource contention on the smallest VPS tier alongside a running Foundry VTT instance.
+  PocketBase (single static binary, embedded SQLite, minimal idle footprint) is the
+  resource-appropriate choice.
   — **Reversibility:** costly — undoing means re-hosting the database and re-implementing
-  auth on another provider; acceptable because it is the confirmed project decision.
-- **D-02:** No custom backend service. Appwrite provides Auth and Databases directly; the
-  client talks to Appwrite over its SDK.
-- **D-03:** Appwrite schema (collections, attributes, indexes, permissions) lives in an
-  `appwrite.json` in the repo and is applied with the Appwrite CLI (`appwrite push`).
-  Reproducible against a fresh project; reviewable in git. No console-only clickops as the
-  source of truth.
+  auth elsewhere; this is the confirmed decision after evaluating the alternative.
+- **D-02:** No custom backend service beyond PocketBase itself. PocketBase provides Auth
+  and a REST + realtime data API directly; the client talks to it over the `pocketbase`
+  JS SDK.
+- **D-03 (CHANGED):** Schema lives as **PocketBase migrations** (`pb_migrations/*.js`,
+  PocketBase's native schema-as-code mechanism — JS files that run automatically on
+  server startup) committed to the repo. Reproducible against a fresh instance; reviewable
+  in git. No console-only clickops as the source of truth. (Supersedes the prior
+  `appwrite.json` / `appwrite push` mechanism — no longer applicable.)
   — **Reversibility:** reversible.
-- **D-04:** `src/api/*.ts` is the **only** place the Appwrite SDK is imported. It exposes
+- **D-04:** `src/api/*.ts` is the **only** place the PocketBase SDK is imported. It exposes
   plain async functions (`listChildren`, `createChild`, `updateChild`, `archiveChild`,
   `restoreChild`, `login`, `logout`, `getSession`, …). Hooks (TanStack Query) and components
-  never import `appwrite` directly. DTOs are app-owned TypeScript types, not Appwrite
-  `Models.Document` shapes — the wrapper maps Appwrite documents (including `$id`,
-  `$createdAt`, `$updatedAt`) into app types.
+  never import `pocketbase` directly. DTOs are app-owned TypeScript types, not raw
+  PocketBase record shapes — the wrapper maps PocketBase records (including `id`, `created`,
+  `updated`, `collectionId`/`collectionName`) into app types.
   — **Reversibility:** costly — the seam exists specifically so a later backend swap or
   Capacitor tweak touches one folder; letting the SDK leak defeats that.
 - **D-05:** Phase 1 deploys a **bare SPA to Cloudflare Pages** (push-to-deploy from the
   repo) so both parents can sign in on their own phones — the literal Phase 1 success
   criteria. No service worker, no PWA manifest work, no offline behaviour — all deferred to
-  Phase 4 so the shell that gets precached later is the finished one.
-- **D-06:** API calls use absolute Appwrite endpoint URLs from env vars; browser-only APIs
-  stay behind a `platform/` module — keeps a later Capacitor wrapper cheap (per `PROJECT.md`
-  Constraints).
+  Phase 4 so the shell that gets precached later is the finished one. The backend now lives
+  on a separate origin (the new PocketBase subdomain via Traefik) rather than an Appwrite
+  Cloud endpoint — PocketBase's CORS settings must allow the Cloudflare Pages production
+  origin **and** the `*.pages.dev` preview origin.
+- **D-06:** API calls use an absolute PocketBase endpoint URL (the new subdomain) from env
+  vars; browser-only APIs stay behind a `platform/` module — keeps a later Capacitor
+  wrapper cheap (per `PROJECT.md` Constraints).
+- **D-21 (NEW):** PocketBase runs in a **Podman container** on the Hetzner VPS, matching
+  how Foundry VTT is already deployed there, and is routed through the VPS's existing
+  **Traefik** reverse proxy on a new subdomain (exact hostname to be supplied by the user
+  at deploy time — Task 2/provisioning, not a planning-time value). Traefik terminates TLS
+  (Let's Encrypt) for the new subdomain the same way it already does for Foundry's.
+  — **Reversibility:** reversible — container + proxy config, no data implications.
 
 ### Auth & Recovery
 
-- **D-07:** The single shared account is **provisioned once in the Appwrite console**
-  (email + password). The app ships a **login screen only** — no signup UI, ever. The
-  password is shared between the two parents out-of-band.
+- **D-07:** The single shared account is **provisioned once via the PocketBase Admin UI**
+  (email + password, in the `users` auth collection). The app ships a **login screen
+  only** — no signup UI, ever. The password is shared between the two parents out-of-band.
   — **Reversibility:** reversible.
-- **D-08:** The account's **login email is also the recovery email**. ACCT-04 is satisfied
-  by Appwrite's built-in password-recovery flow (`account.createRecovery` →
-  `account.updateRecovery`), which emails a reset link to the account address. No separate
-  "recovery email" attribute. Requires an email/SMTP sender configured for the Appwrite
-  project (the Appwrite Cloud default sender is acceptable for MVP; a custom SMTP is
-  optional). The recovered credentials work on both phones (they share the one account).
-  — **Reversibility:** costly — moving to a separate recovery-email field later means
-  custom handling around Appwrite's account-email-keyed recovery.
-- **D-09:** **Concurrent device sessions** on the one credential. Appwrite supports this
-  natively; signing in on a second device does not invalidate the first. The sign-out
-  control (reachable from any screen) ends **only the current device's session**
-  (`account.deleteSession('current')`). A "sign out all devices" action is **not** in
-  Phase 1 (deferred — see PITFALLS 17, listed there for a later/polish phase).
-- **D-10:** **Long-lived, persisted session.** Rely on Appwrite's default session lifetime
-  (~1 year) and the SDK's browser session persistence. Closing and reopening the app lands
-  on the household's data with no re-entry. Re-login only after expiry, explicit sign-out,
-  or an iOS storage wipe (expected — see PITFALLS 14, addressed in Phase 4).
+- **D-08 (CHANGED — was Appwrite's built-in recovery flow):** **No automated email-based
+  recovery in v1.** Self-hosted PocketBase has no default mail sender (unlike Appwrite
+  Cloud); the user explicitly chose to skip configuring SMTP for v1 rather than set up a
+  transactional-email provider or relay. ACCT-04 ("the account has one recovery email that
+  can be used to reset a lost password") is satisfied via a **manual path**: if the
+  password is lost, the VPS owner resets it directly through the **PocketBase Admin UI**
+  (superuser access, already available since they run the VPS). The account's email
+  address is still the identifying "recovery email" referenced by ACCT-04 — there is just
+  no self-service automated flow triggered from the app in v1.
+  — **Reversibility:** reversible — automated SMTP recovery can be added later without a
+  data migration (see Deferred Ideas).
+- **D-09:** **Concurrent device sessions** on the one credential — PocketBase issues an
+  auth token per login; multiple devices holding independent tokens simultaneously is the
+  default behavior, so signing in on a second device does not sign the first one out.
+  **Per-device sign-out semantics need research** (flagged below) — PocketBase's
+  token-based auth does not have a direct equivalent to Appwrite's server-side
+  `deleteSession('current')`; "sign out" in v1 may mean the client clears its locally
+  stored token, with the token remaining cryptographically valid until natural expiry
+  unless a stronger revocation approach is found during research. A "sign out all devices"
+  action (which PocketBase can support by rotating the auth collection's token signing
+  secret) is **not** in Phase 1 — deferred, matching the prior plan.
+- **D-10:** **Long-lived, persisted session** — rely on the PocketBase SDK's default
+  browser-storage session persistence and a configured token duration long enough that
+  closing and reopening the app does not require re-login. **Exact token-TTL configuration
+  and refresh behavior need research** (flagged below) — PocketBase's default auth-token
+  lifetime and refresh mechanics differ from Appwrite's ~1-year session default and must be
+  explicitly configured to match the desired "log in once, stay in" UX.
 
 ### Date-Only Storage & Irreversible Data Conventions
 
-- **D-11:** Calendar dates are stored as **`"YYYY-MM-DD"` strings** (Appwrite `string`
-  attribute, size 10) end to end — DB attribute, api/ DTO, and client all keep the string.
-  Appwrite has no `DATE` type; its `datetime` is a full ISO timestamp and is **not used**
-  for calendar dates. Validation is a zod schema: `/^\d{4}-\d{2}-\d{2}$/` **plus** a
-  real-calendar-date check. In Phase 1 this covers `children.birth_date`; Phase 2 applies
-  the identical pattern to `entries.start_date` / `entries.end_date`.
+- **D-11:** Calendar dates are stored as **`"YYYY-MM-DD"` strings** end to end — DB field,
+  api/ DTO, and client all keep the string. PocketBase has no dedicated `DATE` type (its
+  `date` field type stores a full ISO datetime internally); validation is a zod schema:
+  `/^\d{4}-\d{2}-\d{2}$/` **plus** a real-calendar-date check, same as before. In Phase 1
+  this covers `children.birth_date`; Phase 2 applies the identical pattern to
+  `entries.start_date` / `entries.end_date`.
   — **Reversibility:** one-way — migrating away from a timestamp representation later means
-  auditing every record near a year boundary (PITFALLS 2); this decision exists to avoid
-  that. Choosing the string type up front is the cheap path.
-- **D-12:** **Client-generated UUIDs** are passed as the Appwrite `documentId` on every
-  create (not `ID.unique()`). A retried create hits the same ID → 409 / no-op, never a
-  duplicate row (PITFALLS 10, 11). Applies to `children` in Phase 1 and `entries` in
-  Phase 2.
-  — **Reversibility:** costly — changing the ID strategy later touches every create call
-  site and any stored cross-references.
-- **D-13:** Use Appwrite's server-maintained **`$createdAt` / `$updatedAt`** system fields
-  rather than custom timestamp attributes. The api/ wrapper surfaces them as
-  `createdAt` / `updatedAt` on app DTOs. A future cheap stale-edit guard compares the
-  client's last-seen `$updatedAt` and returns 409 if the document moved on.
+  auditing every record near a year boundary; this decision exists to avoid that.
+- **D-12 (RESEARCH NEEDED — was "client-generated UUIDs as Appwrite documentId"):**
+  PocketBase auto-generates its own record IDs (historically a fixed-length, e.g.
+  15-character, alphanumeric format) rather than accepting arbitrary client-supplied UUIDs
+  the way Appwrite's `documentId` parameter did. **The researcher must confirm current
+  PocketBase behavior** — whether a client-supplied ID is accepted as-is, and if so under
+  what length/format constraint — and resolve the idempotent-retry pattern accordingly:
+  either (a) a client-supplied ID that fits PocketBase's constraints, or (b) PocketBase's
+  own generated ID plus a separate client-generated, unique `client_token` field used to
+  detect/no-op a retried create. Applies to `children` in Phase 1 and `entries` in
+  Phase 2. This is a **locked requirement to resolve before Phase 1 planning finalizes** —
+  the retried-create-must-not-duplicate guarantee (PITFALLS 10, 11) is non-negotiable; only
+  the mechanism is open.
+  — **Reversibility:** costly — changing the ID/idempotency strategy later touches every
+  create call site and any stored cross-references.
+- **D-13:** Use PocketBase's server-maintained **`created` / `updated`** system fields
+  (the PocketBase equivalent of Appwrite's `$createdAt`/`$updatedAt`) rather than custom
+  timestamp attributes. The api/ wrapper surfaces them as `createdAt` / `updatedAt` on app
+  DTOs. A future cheap stale-edit guard compares the client's last-seen `updated` value and
+  returns a conflict if the record moved on.
   — **Reversibility:** reversible — a custom attribute can be added later if needed.
 - **D-14:** **Per-year limits model, locked now.** Phase 1 creates a `year_configs`
   collection shaped `{ year (int, unique), perChildLimit (int), perParentCap (int) }` and
@@ -134,8 +177,8 @@ locks the data-model decisions that are expensive to reverse.
 ### Children Management
 
 - **D-16:** Removal is a **soft-delete**: an `archived_at` `"YYYY-MM-DD"` string (null when
-  active) on the child document. Archived children are hidden from active pickers and (in
-  Phase 3) the overview grid, but the document persists so history and past-year counts
+  active) on the child record. Archived children are hidden from active pickers and (in
+  Phase 3) the overview grid, but the record persists so history and past-year counts
   still resolve the child's name. No hard delete of children.
   — **Reversibility:** reversible.
 - **D-17:** Archived children are **restorable from the UI** — a small "Archived" section
@@ -150,11 +193,12 @@ locks the data-model decisions that are expensive to reverse.
 
 ### Privacy / Infra Constraints (carried from PROJECT.md, reaffirmed for Phase 1)
 
-- **D-20:** EU-hosted data only (Appwrite Cloud Frankfurt). **No analytics, no third-party
-  fonts, no error-tracking that captures request bodies, no non-EU service** touches this
-  data — it is GDPR Art. 9 special-category data (PITFALLS 18). Self-host any fonts. Keep
-  the dependency list minimal. Every collection query is scoped to the account even though
-  there is only one today.
+- **D-20 (STRENGTHENED):** EU-hosted data only — now satisfied by **self-hosted
+  PocketBase on the user's own Hetzner VPS** rather than a third-party Cloud vendor, which
+  removes even the corporate-jurisdiction caveat that applied to Appwrite Cloud. **No
+  analytics, no third-party fonts, no error-tracking that captures request bodies, no
+  non-EU service** touches this data — it is GDPR Art. 9 special-category data
+  (PITFALLS 18). Self-host any fonts. Keep the dependency list minimal.
   — **Reversibility:** one-way in practice — a third-party script or non-EU host that has
   already received sick-day data cannot un-receive it.
 
@@ -167,9 +211,25 @@ locks the data-model decisions that are expensive to reverse.
   "optional" in `CLAUDE.md`; pick per standard practice for ~4 routes.
 - Exact zod schema file location and the `TZ`-shifted test setup (e.g. running Vitest under
   `TZ=America/Los_Angeles`) — recommended but mechanics are open.
-- Login screen UX, password-strength hinting, and any login rate-limiting beyond Appwrite's
-  built-in protections.
+- Login screen UX, password-strength hinting, and any login rate-limiting beyond
+  PocketBase's built-in protections.
 - `parents` seed placeholder names and how/whether they get edited before Phase 3.
+- Whether PocketBase runs via a bare `podman run` unit, a `podman-compose` file, or a
+  systemd-managed Podman quadlet — pick whatever matches how Foundry is already managed on
+  the VPS, for operational consistency.
+
+### Research Needed (must be resolved during Phase 1 research, before or during planning)
+
+- **PocketBase record-ID / idempotent-create strategy** (D-12) — confirm current
+  constraints on custom record IDs, and design the retried-create-safe pattern accordingly.
+- **PocketBase auth-token session model** (D-09, D-10) — confirm default token TTL, refresh
+  mechanics, and what "sign out this device only" can realistically mean without
+  server-side per-device session revocation. Confirm the SDK's default browser persistence
+  is adequate for "log in once, stay in" across app restarts.
+- **PocketBase CORS configuration** for a Cloudflare Pages origin + `*.pages.dev` previews
+  (D-05).
+- **PocketBase migrations mechanics** (D-03) — exact `pb_migrations/*.js` authoring pattern,
+  and how migrations apply against a self-hosted instance on container start/restart.
 
 </decisions>
 
@@ -180,42 +240,45 @@ locks the data-model decisions that are expensive to reverse.
 
 ### Project decisions & scope (authoritative)
 - `.planning/PROJECT.md` — Key Decisions table is **authoritative** on the backend
-  (Appwrite Cloud, Frankfurt), the shared-login model, per-year configurable limits, and
-  the recovery-email decision. Constraints section defines the PWA/static-SPA/`platform/`
-  and EU-residency rules.
+  (self-hosted PocketBase on the user's Hetzner VPS, superseding Appwrite Cloud), the
+  shared-login model, per-year configurable limits. Constraints section defines the
+  PWA/static-SPA/`platform/` and EU-residency rules.
 - `.planning/REQUIREMENTS.md` — ACCT-01..05 and CHILD-01..05 are the Phase 1 requirements;
-  §"Out of Scope" and §"v2 Requirements" bound what must not be built.
+  ACCT-04 is satisfied via the manual admin-reset path in v1 (D-08), not an automated
+  email flow. §"Out of Scope" and §"v2 Requirements" bound what must not be built.
 - `.planning/ROADMAP.md` — Phase 1 section, especially **"Carries irreversible decisions"**
-  (date-only columns, per-year limits rows, shared-account auth + recovery email, EU
-  residency, client UUIDs + `updated_at`) and the four success criteria.
-- `.planning/STATE.md` — §"Accumulated Context / Decisions" notes that SUMMARY.md predates
-  the Appwrite decision and PROJECT.md wins.
+  (date-only columns, per-year limits rows, shared-account auth, EU residency, the
+  record-ID/idempotency strategy once resolved) and the four success criteria.
+- `.planning/STATE.md` — §"Accumulated Context / Decisions" notes the backend decision was
+  reopened and superseded on 2026-08-28.
+- `.planning/phases/01-shared-household-account/01-01-SUMMARY.md` — the halted-plan record
+  explaining why Appwrite Cloud was rejected and what triggered this context update.
 
 ### Pitfalls this phase must design against
 - `.planning/research/PITFALLS.md` — Pitfall **2** (timestamps vs. date-only), **5**
   (hard-coded / retroactively mutable limits), **10** (LWW / version columns), **11**
-  (duplicate retried creates / UUID keys), **17** (shared-account auth, sessions,
-  recovery), **18** (health-data leakage / non-EU infra). Also §"Pitfall-to-Phase Mapping"
-  and the §"Looks Done But Isn't" checklist rows for TZ, recovery, and data footprint.
+  (duplicate retried creates / ID keys — now a PocketBase-specific research question, D-12),
+  **17** (shared-account auth, sessions, recovery), **18** (health-data leakage / non-EU
+  infra). Also §"Pitfall-to-Phase Mapping" and the §"Looks Done But Isn't" checklist rows
+  for TZ, recovery, and data footprint.
 
-### Architecture — use with the Appwrite caveat
+### Architecture — treat with the PocketBase caveat (supersedes the earlier Appwrite caveat)
 - `.planning/research/ARCHITECTURE.md` — the **component layering** (presentational →
   route pages → data hooks → framework-agnostic `api/` module), the **portable `api/`
   seam** rationale, "counts computed on read, never stored", the **data model** section
   (`children`, `entries`, `year_configs`, `parents`, `settings` — attribute shapes still
-  relevant), and §"Suggested Build Order" items 1–2. **Ignore** its "one thin JSON API
-  service + SQLite" / Hono / better-sqlite3 server recommendation — superseded by Appwrite
-  (D-01, D-02).
+  relevant). **Ignore** both its original "one thin JSON API service + SQLite" / Hono
+  recommendation AND the interim Appwrite-specific SDK/console details — superseded twice
+  now, first by D-01 (original), then by this update (D-01 changed again).
 - `.planning/research/STACK.md` — frontend stack (React 19, Vite 8, TypeScript, TanStack
-  Query, vite-plugin-pwa, date-fns, zod) is current. **Ignore** all Supabase / RLS /
-  Cloudflare-keep-alive-cron content — Appwrite Cloud does not pause and is not Supabase.
-- `.planning/research/SUMMARY.md` — context only; its stack and phase-structure sections
-  predate both the Appwrite decision and this roadmap.
+  Query, vite-plugin-pwa, date-fns, zod) is current and backend-agnostic — still applies.
+  **Ignore** all Supabase/RLS/Appwrite-specific content.
+- `.planning/research/SUMMARY.md` — context only; predates both backend decisions.
 
 ### Docs that need updating (not a blocker for Phase 1)
-- `.claude/CLAUDE.md` — the "Technology Stack" / "TL;DR — The Recommended Stack" tables and
-  the Supabase/auth/backend sections contradict D-01. Flagged for a `/gsd-docs-update`
-  pass; downstream agents should trust `PROJECT.md` + this CONTEXT over the CLAUDE.md stack
+- `.claude/CLAUDE.md` — the "Technology Stack" tables still describe Supabase, and no
+  version of it has ever described PocketBase. Flagged for a `/gsd-docs-update` pass;
+  downstream agents should trust `PROJECT.md` + this CONTEXT over the CLAUDE.md stack
   tables where they disagree.
 
 </canonical_refs>
@@ -224,20 +287,25 @@ locks the data-model decisions that are expensive to reverse.
 ## Existing Code Insights
 
 Greenfield repository — only `.planning/` and `.claude/` exist, no `src/`, no
-`package.json`, no codebase maps. Phase 1 scaffolds the project from scratch.
+`package.json`, no codebase maps. Phase 1 scaffolds the project from scratch. (No Appwrite
+SDK code was ever written — the phase halted at the Task 1 decision checkpoint before any
+scaffolding, so there is nothing to unwind.)
 
 ### Reusable Assets
 - None (no code yet).
 
 ### Established Patterns
 - None in code. The patterns this phase must *establish* for later phases: the `src/api/*`
-  Appwrite-SDK seam (D-04), date-as-string + zod validation (D-11), client-UUID document
-  IDs (D-12), `appwrite.json` schema-as-code (D-03).
+  PocketBase-SDK seam (D-04), date-as-string + zod validation (D-11), a resolved
+  record-ID/idempotency strategy (D-12, research needed), PocketBase migrations as
+  schema-as-code (D-03).
 
 ### Integration Points
-- New Appwrite Cloud project (Frankfurt) — Auth + Databases.
-- New Cloudflare Pages project wired to the repo for push-to-deploy (D-05).
-- Env vars for the Appwrite endpoint + project ID (and Cloudflare build config).
+- New PocketBase instance in a Podman container on the existing Hetzner VPS.
+- New Traefik route/subdomain on the VPS's existing reverse proxy (D-21).
+- New Cloudflare Pages project wired to the repo for push-to-deploy (D-05), with CORS
+  configured on PocketBase for the Pages origin(s).
+- Env vars for the PocketBase endpoint URL.
 
 </code_context>
 
@@ -252,27 +320,33 @@ Greenfield repository — only `.planning/` and `.claude/` exist, no `src/`, no
   Phase 2 only adds `entries.ts`, not a refactor.
 - Test setup should include a `TZ=America/Los_Angeles` run of the date-string validation /
   helpers so drift is caught from the first phase (PITFALLS 2, "Looks Done But Isn't").
+- PocketBase deployment should mirror however Foundry VTT is already run on the VPS
+  (Podman) for operational consistency — same container engine, ideally the same
+  Traefik-label-based routing convention.
 
 </specifics>
 
 <deferred>
 ## Deferred Ideas
 
-- **Update the stale research + CLAUDE.md docs** to reflect the Appwrite decision — run
+- **Update the stale research + CLAUDE.md docs** to reflect the PocketBase decision — run
   `/gsd-docs-update` (or a targeted edit) so `STACK.md`, `ARCHITECTURE.md`, `SUMMARY.md`,
-  and the `.claude/CLAUDE.md` stack tables stop recommending Supabase + a custom API
-  server. Not required to plan/build Phase 1, but do it before it misleads a later phase.
-- **"Sign out all devices" action** — for a lost phone (PITFALLS 17). Later/polish phase.
-- **Stale-edit 409 guard** using the client's last-seen `$updatedAt` (D-13) — nice-to-have,
-  Phase 2/3 or polish.
+  and the `.claude/CLAUDE.md` stack tables stop recommending Supabase (and now also stop
+  describing the interim Appwrite decision). Not required to plan/build Phase 1, but do it
+  before it misleads a later phase.
+- **Automated SMTP-based password recovery** — add a transactional-email provider (or the
+  user's own SMTP relay) once deliverability/setup time is worth it; v1 uses the manual
+  admin-reset path (D-08) instead.
+- **"Sign out all devices" action** — for a lost phone (PITFALLS 17), via rotating the auth
+  collection's token secret. Later/polish phase.
+- **Stale-edit conflict guard** using the client's last-seen `updated` value (D-13) —
+  nice-to-have, Phase 2/3 or polish.
 - **Rename parent display names** in-app — could ride along with the Phase 3 Settings
   screen; not Phase 1.
 - **Age-12 eligibility** (store DOB → compare per sick date, "eligible through <date>"
   display, end-of-eligibility notice) — v2, AGE-01..03. Phase 1 only stores the birthdate.
 - **Read-only display of current limits** before Phase 3 — considered and dropped from
   Phase 1 scope (D-14); Phase 3 owns all limits UI.
-- **Custom SMTP provider** for recovery emails instead of the Appwrite Cloud default sender
-  — only if deliverability of the default sender proves unreliable.
 
 </deferred>
 
@@ -280,3 +354,4 @@ Greenfield repository — only `.planning/` and `.claude/` exist, no `src/`, no
 
 *Phase: 1-Shared Household Account*
 *Context gathered: 2026-08-27*
+*Context updated: 2026-08-28 — backend decision changed from Appwrite Cloud to self-hosted PocketBase*
