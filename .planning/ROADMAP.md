@@ -37,15 +37,21 @@ Decimal phases appear between their surrounding integers in numeric order.
   1. Both parents sign in with the same email and password on their own phone, and signing in on one phone does not sign the other out.
   2. Closing and reopening the app on either phone lands on the household's data without re-entering the password, and a sign-out control is reachable from any screen and genuinely ends that device's session.
   3. A child added on one phone appears on the other; a child can carry an optional birthdate, be renamed, have its birthdate changed, and be removed from the active list without its record being erased.
-  4. A forgotten password can be reset through the account's recovery email, and the reset credentials work on both phones.
-**Plans**: TBD
+  4. A forgotten password can be reset (v1: manually via the PocketBase Admin UI, keyed by the account's recovery email — no automated email flow required, per 01-CONTEXT.md D-08), and the reset credentials work on both phones.
+**Plans**: 3 plans
+
+Plans:
+- [ ] 01-01-PLAN.md — Tracer: one shared login end to end, browser to self-hosted PocketBase on the VPS, published on Cloudflare Pages, with the SDK-seam / quota-literal / date-as-string conventions locked
+- [ ] 01-02-PLAN.md — Design token contract, hand-built primitives, the real login screen, the app shell with bottom nav and auth gate, sign-out, and the manual password-reset runbook
+- [ ] 01-03-PLAN.md — Children slice end to end: the three collections with explicit rules and seeds, the api surface with idempotent create and soft archive, and the Children screen with cross-device sync
+
 **UI hint**: yes
 
 **Carries irreversible decisions** — these must be settled inside this phase, not deferred:
 - **Date-only column types.** Sick dates are stored as DB `DATE` / `"YYYY-MM-DD"` strings end to end, never timestamps. Migrating away from timestamps later means auditing every entry near a year boundary (PITFALLS 2).
 - **Per-year limits model.** Limits live in year-keyed rows (`{year, perChildLimit, perParentCap}`), never a single mutable settings row and never literals in code. A global limit row silently rewrites historical years when edited (PITFALLS 5).
-- **Shared-account auth with recovery email.** Multiple concurrent device sessions on one credential, individually revocable, plus one recovery email on file. A single-session default makes the two parents fight over the session; no recovery email means permanent household lockout (PITFALLS 17).
-- **EU data residency.** Appwrite Cloud, Frankfurt region. No analytics, no third-party fonts, no non-EU services touching sick-day data — this is GDPR Art. 9 special-category data (PITFALLS 18).
+- **Shared-account auth with recovery email.** Multiple concurrent device sessions on one credential, individually revocable if possible (PocketBase's stateless token auth needs research to confirm what "individually revocable" can mean in practice — see 01-CONTEXT.md D-09), plus one recovery email on file. A single-session default makes the two parents fight over the session; no recovery email means permanent household lockout (PITFALLS 17).
+- **EU data residency.** Self-hosted PocketBase on the user's own Hetzner VPS (changed 2026-08-28 from Appwrite Cloud, Frankfurt — see 01-CONTEXT.md D-01 and 01-01-SUMMARY.md). No third-party company in the data path, no analytics, no third-party fonts, no non-EU services touching sick-day data — this is GDPR Art. 9 special-category data (PITFALLS 18).
 - Entries carry client-generated UUIDs and an `updated_at` from the server, so a retried create is a no-op and a stale-edit guard stays cheap to add later (PITFALLS 10, 11).
 
 ### Phase 2: Sick-Day Logging & Paperwork
@@ -128,7 +134,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Shared Household Account | 0/TBD | Not started | - |
+| 1. Shared Household Account | 0/3 | Planned | - |
 | 2. Sick-Day Logging & Paperwork | 0/TBD | Not started | - |
 | 3. Quota Overview, Limits & Alerts | 0/TBD | Not started | - |
 | 4. Home-Screen App, Offline Viewing & Year Summary | 0/TBD | Not started | - |
