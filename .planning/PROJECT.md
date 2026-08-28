@@ -81,7 +81,8 @@ entitlement and can decide which parent claims a given sick day.
   if wanted later. Keep it a pure static SPA (no SSR), call the backend over absolute
   HTTPS URLs from env vars, isolate browser-only APIs behind a `platform/` module.
 - **Data residency**: Kids' sick-day data is GDPR Art. 9 special-category data —
-  backend must be EU-hosted. Chosen: Appwrite Cloud (Frankfurt).
+  backend must be EU-hosted. Chosen: self-hosted PocketBase on the user's existing
+  Hetzner VPS (EU-owned infra, no third-party BaaS company in the data path).
 - **Data**: Shared server-side data behind one account so both phones stay in sync.
 - **Scope**: Single household, two parents — no multi-tenant or per-user auth needs
   beyond one shared login.
@@ -100,7 +101,7 @@ entitlement and can decide which parent claims a given sick day.
 | Ignore public holidays | Not worth per-Bundesland complexity for this household | — Pending |
 | Configurable limits (15/child, 35/parent), stored per year | German rules change frequently; 15/35 reverts to 10/25 in 2027 | — Pending |
 | Track doctor's-note + submission status per illness episode | One Muster 21 covers a whole episode; per-day would be needless clicking | — Pending |
-| Backend: Appwrite Cloud, Frankfurt region | EU data residency for GDPR Art. 9 data; managed, free tier, no inactivity pause | — Pending |
+| Backend: self-hosted PocketBase on existing Hetzner VPS (superseded Appwrite Cloud) | Appwrite Cloud rejected 2026-08-28: Appwrite Inc. is US-incorporated (Delaware) — data would be Frankfurt-hosted but the company is subject to the US CLOUD Act, same as Supabase/AWS/GCP. Self-hosting removes any third-party company from the jurisdiction question entirely. PocketBase (single Go binary + embedded SQLite) chosen over self-hosted Appwrite because the VPS is the smallest Hetzner tier and already runs Foundry VTT — Appwrite's multi-container Docker stack (MariaDB, Redis, etc., 4GB+ RAM recommended) risks resource contention; PocketBase's minimal footprint does not. | Decided |
 | Frontend: React 19 + Vite + vite-plugin-pwa + TanStack Query | Standard 2026 PWA stack; framework-portable data layer for later Capacitor | — Pending |
 | Warn but don't block on over-limit entries | Backfill and legal edge cases need to be recordable | — Pending |
 | Sick day entered as a date range (episode) | Matches real illness; days derived from the range | — Pending |
