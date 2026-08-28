@@ -1,766 +1,547 @@
 # Phase 1: Shared Household Account - Research
 
-**Researched:** 2026-08-27
-**Domain:** Appwrite Cloud (Frankfurt) BaaS setup + React 19/Vite 8 static PWA-precursor SPA + Cloudflare Pages deploy; walking-skeleton scaffold that also delivers full shared-auth + children CRUD
-**Confidence:** MEDIUM-HIGH (stack versions HIGH/verified; Appwrite API details MEDIUM — from official docs this session, not run end-to-end; deployment MEDIUM)
+**Researched:** 2026-08-28
+**Domain:** Self-hosted PocketBase backend (auth + data API) for a two-parent shared-login PWA, deployed in a Podman container behind Traefik on a Hetzner VPS; React 19 + Vite SPA client
+**Confidence:** MEDIUM-HIGH — PocketBase's own docs answer three of the four flagged research questions directly with quotable text; the fourth (Podman+Traefik routing convention) is inherently environment-specific and left as an operational choice, not a fact to verify.
+
+> **Supersedes** the previous version of this file, which researched Appwrite Cloud (Frankfurt). Per 01-CONTEXT.md (updated 2026-08-28), the backend decision changed to self-hosted PocketBase. All Appwrite-specific content below is void.
+
+<user_constraints>
+## User Constraints (from 01-CONTEXT.md)
+
+### Locked Decisions
+
+- **D-01 (CHANGED 2026-08-28):** Backend is self-hosted PocketBase, in a container on the user's existing Hetzner VPS (smallest tier, already running Foundry VTT). Supersedes Appwrite Cloud. Appwrite Inc. is US-incorporated (Delaware) — CLOUD Act exposure regardless of Frankfurt data pinning. Self-hosted Appwrite was rejected too (multi-container stack, 4GB+ RAM recommended, resource contention risk). Reversibility: costly.
+- **D-02:** No custom backend service beyond PocketBase itself. PocketBase provides Auth and a REST + realtime data API directly via the `pocketbase` JS SDK.
+- **D-03 (CHANGED):** Schema lives as PocketBase migrations (`pb_migrations/*.js`), committed to the repo, applied automatically on server startup. Supersedes the prior `appwrite.json`/`appwrite push` mechanism. Reversibility: reversible.
+- **D-04:** `src/api/*.ts` is the only place the PocketBase SDK is imported. Plain async functions (`listChildren`, `createChild`, `updateChild`, `archiveChild`, `restoreChild`, `login`, `logout`, `getSession`, …). Hooks (TanStack Query) and components never import `pocketbase` directly. DTOs are app-owned TypeScript types, mapped from PocketBase record shapes (`id`, `created`, `updated`, `collectionId`/`collectionName`). Reversibility: costly if violated.
+- **D-05:** Phase 1 deploys a bare SPA to Cloudflare Pages (push-to-deploy). No service worker, no PWA manifest, no offline behaviour (Phase 4). Backend lives on a separate origin (new PocketBase subdomain via Traefik). PocketBase's CORS settings must allow the Cloudflare Pages production origin **and** the `*.pages.dev` preview origin.
+- **D-06:** API calls use an absolute PocketBase endpoint URL from env vars; browser-only APIs stay behind a `platform/` module.
+- **D-21 (NEW):** PocketBase runs in a Podman container on the Hetzner VPS, matching Foundry VTT's deployment, routed through the VPS's existing Traefik reverse proxy on a new subdomain (hostname supplied by user at deploy time — not a planning-time value). Traefik terminates TLS (Let's Encrypt) same as it already does for Foundry. Reversibility: reversible.
+- **D-07:** The single shared account is provisioned once via the PocketBase Admin UI (email + password, in the `users` auth collection). App ships a login screen only — no signup UI, ever. Reversibility: reversible.
+- **D-08 (CHANGED):** No automated email-based recovery in v1. Self-hosted PocketBase has no default mail sender. ACCT-04 satisfied via a manual path: VPS owner resets the password directly through the PocketBase Admin UI (superuser access). The account's email is still the identifying "recovery email" referenced by ACCT-04 — no self-service automated flow in v1. Reversibility: reversible (SMTP recovery addable later without migration).
+- **D-09:** Concurrent device sessions on the one credential — PocketBase issues an auth token per login; multiple devices holding independent tokens simultaneously is default behavior. Per-device sign-out semantics need research (resolved below). A "sign out all devices" action (rotating the auth collection's token secret) is **not** in Phase 1.
+- **D-10:** Long-lived, persisted session — rely on the PocketBase SDK's default browser-storage session persistence and a configured token duration long enough that closing/reopening the app doesn't require re-login. Exact token-TTL configuration and refresh behavior need research (resolved below).
+- **D-11:** Calendar dates stored as `"YYYY-MM-DD"` strings end to end — DB field, api/ DTO, client. PocketBase has no dedicated `DATE` type (its `date` field stores a full ISO datetime internally); validation is a zod schema `/^\d{4}-\d{2}-\d{2}$/` plus a real-calendar-date check. Covers `children.birth_date` in Phase 1; `entries.start_date`/`end_date` in Phase 2. Reversibility: one-way.
+- **D-12 (RESEARCH NEEDED):** Record-ID/idempotent-create strategy — resolved below (client-supplied 15-char ID is the chosen mechanism; see Research Findings).
+- **D-13:** Use PocketBase's server-maintained `created`/`updated` system fields (PocketBase's equivalent of `$createdAt`/`$updatedAt`). api/ wrapper surfaces them as `createdAt`/`updatedAt`. Reversibility: reversible.
+- **D-14:** Per-year limits model, locked now. `year_configs` collection `{ year (int, unique), perChildLimit (int), perParentCap (int) }`, seeded 2026 = 15/35. No editing UI/read surface in Phase 1. No `15`/`35` literals in application code. Reversibility: one-way.
+- **D-15:** Two parents modelled as a `parents` collection with exactly two fixed rows, seeded with stable IDs and placeholder display names. No add/remove ever. Reversibility: costly.
+- **D-16:** Removal is soft-delete: `archived_at` `"YYYY-MM-DD"` string (null when active) on the child record. No hard delete. Reversibility: reversible.
+- **D-17:** Archived children restorable from the UI (small "Archived" section/toggle, un-archive clears `archived_at`). Re-adding a same-named child creates a separate record.
+- **D-18:** Birthdate optional and inert in v1. Nullable `"YYYY-MM-DD"` string. No eligibility/age logic in Phase 1.
+- **D-19:** Child name required; rename always allowed, immediately reflected everywhere (referenced by ID).
+- **D-20 (STRENGTHENED):** EU-hosted data only — self-hosted PocketBase on the user's Hetzner VPS. No analytics, no third-party fonts, no error-tracking that captures request bodies, no non-EU service touches this data (GDPR Art. 9). Self-host fonts. Minimal dependency list. Reversibility: one-way in practice.
+
+### Claude's Discretion
+
+- Repo layout (monorepo with `shared/` for zod schemas + `src/` for the client, vs. a single package) — the `api/` seam (D-04) and shared zod types (D-11) are the only hard structural constraints.
+- Router choice (TanStack Router vs. React Router) and whether Tailwind is used.
+- Exact zod schema file location and the `TZ`-shifted test setup.
+- Login screen UX, password-strength hinting, and any login rate-limiting beyond PocketBase's built-in protections.
+- `parents` seed placeholder names and how/whether they get edited before Phase 3.
+- Whether PocketBase runs via a bare `podman run` unit, a `podman-compose` file, or a systemd-managed Podman quadlet — match however Foundry is already managed on the VPS.
+
+### Deferred Ideas (OUT OF SCOPE)
+
+- Update stale research + CLAUDE.md docs (STACK.md, ARCHITECTURE.md, SUMMARY.md, `.claude/CLAUDE.md` stack tables) — not required to plan/build Phase 1.
+- Automated SMTP-based password recovery.
+- "Sign out all devices" action (rotate the auth collection's token secret).
+- Stale-edit conflict guard using `updated` (D-13).
+- Rename parent display names in-app (rides with Phase 3 Settings).
+- Age-12 eligibility (v2, AGE-01..03).
+- Read-only display of current limits before Phase 3.
+</user_constraints>
+
+<phase_requirements>
+## Phase Requirements
+
+| ID | Description | Research Support |
+|----|-------------|------------------|
+| ACCT-01 | Two parents sign in to one shared account with email and password | PocketBase `users` auth collection ships by default; `authWithPassword` on the `pocketbase` JS SDK; login screen only, no signup UI (D-07) |
+| ACCT-02 | Session persists across app restarts on each device | `LocalAuthStore` (SDK default) persists to `localStorage`; explicit `authToken.duration` set via migration on the `users` collection, not left at PocketBase's default (see Session Model finding) |
+| ACCT-03 | Both devices see the same data; a change on one appears on the other after sync | Standard PocketBase REST GET + TanStack Query refetch (on focus/mount/interval); realtime `subscribe()` documented as an available upgrade, not required for Phase 1 |
+| ACCT-04 | Account has one recovery email that can reset a lost password | Manual path (D-08): VPS owner edits the `users` record's password via Admin UI, authenticated as the PocketBase **superuser** (a separate credential from the shared `users` account) |
+| ACCT-05 | User can sign out from any screen | `pb.authStore.clear()` — no logout endpoint exists server-side (PocketBase is stateless); see Session Model finding for what "this device only" can mean |
+| CHILD-01..05 | Add/edit/archive/restore/list children, optional birthdate | Standard PocketBase collection CRUD; `archived_at` soft-delete column (D-16); API rule `@request.auth.id != ""` scopes all children endpoints to any authenticated shared-account session |
+</phase_requirements>
 
 ## Summary
 
-Phase 1 stands up an Appwrite Cloud project in the Frankfurt region (Auth + Databases), a single shared email/password account provisioned once in the console, and a bare React 19 + Vite 8 SPA deployed to Cloudflare Pages. It also locks the irreversible data-model conventions: `"YYYY-MM-DD"` string columns (Appwrite has no date type), client-generated UUID document IDs, `$createdAt`/`$updatedAt` system fields, a year-keyed `year_configs` table seeded for 2026 (15/35), and two fixed `parents` rows.
+PocketBase (Go binary v0.40.x + embedded SQLite, `pocketbase` JS SDK v0.28.x) directly answers three of the four flagged research questions from official documentation, and the fourth (idempotent record IDs) resolves to a documented, usable mechanism rather than requiring a workaround.
 
-The dominant technical facts for planning: (1) the Appwrite **web SDK is `appwrite@26.x`** and since v19 **all SDK methods take a single options object** (`account.createEmailPasswordSession({ email, password })`, `tablesDB.createRow({ databaseId, tableId, rowId, data })`) — every pre-2025 tutorial online uses the deprecated positional form; (2) the Databases API was renamed to **TablesDB** (tables/rows/columns) in the 1.8-era SDK — `tablesDB.listRows()` returns `{ total, rows }`; (3) Appwrite Cloud without a custom endpoint domain serves a **cross-site** session cookie that Safari/iOS blocks, so the SDK falls back to a `cookieFallback` token in `localStorage` — this works for MVP but is subject to iOS storage eviction (a Phase 4 concern, note it now); (4) the Appwrite project **must** have `localhost` and the `*.pages.dev` domain registered as Web platforms or CORS blocks every call; (5) schema is defined in `appwrite.config.json` and applied with `appwrite push tables` — there is **no** data-seeding CLI command, so seed with a `node-appwrite` script using a server API key.
+**Record IDs (D-12):** PocketBase's `id` field constraint is not "auto-generated only" — the create endpoint explicitly accepts a **client-supplied 15-character string** as the `id` (`"Optional id: String — 15 characters string to store as record ID. If not set, it will be auto generated."` [CITED: pocketbase.io/docs/api-records/]). A duplicate `id` on create returns HTTP 400 with a `validation_not_unique`-style per-field error under `data.id`, which the `api/` wrapper can catch and treat as "already created, no-op." This resolves D-12 as option (a): a client-generated 15-char ID (not a full UUID — UUIDs are 36 chars and PocketBase's own ID generator is 15-char base62-ish, so the client must produce or truncate/derive a compliant 15-char token, not reuse `crypto.randomUUID()` verbatim).
 
-**Primary recommendation:** Scaffold `npm create vite@latest` (react-ts), add `appwrite`, `@tanstack/react-query` (+persist), `react-router`, `zod`, `date-fns`; put every Appwrite import behind `src/api/*`; define `children` / `parents` / `year_configs` in `appwrite.config.json`; seed via `scripts/seed.mjs` (node-appwrite + API key, idempotent on 409); deploy static `dist/` to Cloudflare Pages with a `public/_redirects` SPA fallback and `NODE_VERSION=22` (or 24) build env. Do **not** add `vite-plugin-pwa` or any service worker in Phase 1.
+**Session model (D-09, D-10):** PocketBase is explicitly and permanently stateless — "tokens are not stored in the database," and there is no server-side session table to revoke individual devices from [CITED: pocketbase.io/docs/authentication/]. There is also no logout endpoint; "sign out" is purely a client-side `pb.authStore.clear()`. Multiple devices holding independently-issued tokens is the natural consequence of statelessness (matches D-09 exactly, no extra work needed). Per-device-only revocation is **not achievable** without moving off PocketBase's default auth model — the only server-side invalidation lever is rotating the auth collection's signing secret, which invalidates every token for every device at once (already correctly deferred as "sign out all devices," out of scope). Token duration is **collection-configurable** (`authToken.duration`, seconds) but sources disagree on the shipped default (candidates seen: 7 days / 14 days) — **do not rely on the default**; a Phase 1 migration must explicitly set `authToken.duration` on the `users` collection to a long value (e.g. 90+ days) to satisfy "closing and reopening the app does not require re-login" (ACCT-02/D-10).
+
+**CORS (item 3):** PocketBase's default is **allow-all origins** (`--origins` flag defaults to `*`), and the flag supports wildcard patterns via `*`/`?` converted to regex — so `--origins="https://<production-domain>,https://*.pages.dev"` is the documented mechanism for both the Cloudflare Pages production origin and preview subdomains [CITED: pocketbase.io/docs (CORSConfig / serve flags), cross-checked against GitHub discussion consensus].
+
+**Migrations (item 4):** `pb_migrations/*.js` files export `migrate((app) => { ... })`, named `[unix_timestamp]_[description].js`; the prebuilt PocketBase binary runs with `--automigrate` **enabled by default**, so schema/collection changes made via the Admin UI or API auto-generate migration files, and on every server start PocketBase applies any pending migration files it finds in `pb_migrations/` (tracked in an internal `_migrations` table) [CITED: pocketbase.io/docs/js-migrations/]. In a container, this means: bake `pb_migrations/` into the image (or mount it as a volume) and PocketBase applies pending ones on boot — including after a Podman container restart, since the applied-migrations ledger (`_migrations` table) lives in `pb_data/data.db`, which must be a persisted volume separate from the image.
+
+**Podman/Traefik deployment (item 5):** No official PocketBase Docker image exists; the official docs ship a minimal Alpine (or Alpine→scratch multi-stage) Dockerfile that downloads the release zip [CITED: pocketbase.io/docs/going-to-production/]. Podman is Docker-CLI/API-compatible via `podman.socket`; Traefik's Docker provider can point at the Podman socket (`providers.docker.endpoint: unix:///run/podman/podman.sock`) for label-based discovery, or Traefik can use static/file-provider config that needs no socket access at all. Given Foundry VTT is already running this way on the same VPS, **match its existing pattern exactly** (same provider config, same socket exposure, same quadlet vs. compose choice) rather than introducing a second routing convention — this is an operational/environment fact only the user can supply, flagged as `[ASSUMED]` pending on-VPS confirmation.
+
+**Primary recommendation:** Add `pocketbase` (JS SDK) to the existing React 19 + Vite + TanStack Query + zod stack (all unchanged from STACK.md); author `pb_migrations/*.js` files that (1) create the `children`/`parents`/`year_configs` collections with `@request.auth.id != ""` rules, (2) explicitly set `authToken.duration` on the built-in `users` collection to a long value, (3) seed the two `parents` rows and the 2026 `year_configs` row; build a Go-Alpine-derived Dockerfile per the official docs and run it in Podman using whatever provider convention Foundry already uses for Traefik.
 
 ## Architectural Responsibility Map
 
 | Capability | Primary Tier | Secondary Tier | Rationale |
 |------------|-------------|----------------|-----------|
-| Credential storage, password hashing (Argon2), login rate-limiting | Appwrite Cloud (Auth) | — | BaaS owns auth; never hand-rolled |
-| Session issue / persist / revoke (concurrent devices) | Appwrite Cloud (Auth) + Browser (`localStorage` fallback token) | — | Appwrite issues; browser stores the fallback token when the cross-site cookie is blocked |
-| Password recovery email (SMTP send, token, 1h expiry) | Appwrite Cloud (Auth + SMTP) | — | `createRecovery`/`updateRecovery`; Cloud default sender for MVP |
-| Data persistence (`children`, `parents`, `year_configs`) | Appwrite Cloud (Databases/TablesDB, Frankfurt) | — | EU-resident special-category data |
-| Access control (who can read/write rows) | Appwrite Cloud (table-level permissions, `Role.users()`) | — | Deny-by-default; anon key alone reads/writes nothing |
-| Schema definition & migration | Repo (`appwrite.config.json`) + Appwrite CLI | — | Schema-as-code, reviewable in git (D-03) |
-| Seed data (2 parents, 2026 limits) | Repo (`scripts/seed.mjs`, node-appwrite + API key) | Appwrite console (manual fallback) | No CLI data-seed command exists |
-| Input validation (child name, date format, real-calendar-date) | Browser (`src/schemas/*` zod) | Appwrite column constraints (size/required) | Client validates UX; Appwrite enforces storage shape |
-| Client-generated document IDs (UUID) | Browser (`crypto.randomUUID()`) | — | Idempotent retried creates (D-12) |
-| Server-maintained timestamps | Appwrite Cloud (`$createdAt`/`$updatedAt`) | — | No custom timestamp columns (D-13) |
-| Server-state cache / retry / offline-view hydration | Browser (TanStack Query + persist) | — | Removes hand-rolled loading state; sets up Phase 4 |
-| Routing (login / children / settings placeholder / overview placeholder) | Browser (React Router) | — | ~4 client routes, pure SPA |
-| Static asset hosting + HTTPS + SPA fallback | Cloudflare Pages (CDN) | — | No SSR; `dist/` only; sick-day data never transits this tier |
-| Browser-only API isolation (storage, env, standalone detection) | Browser (`src/platform/*`) | — | Keeps a later Capacitor wrap cheap (D-06) |
+| Auth (login, session persistence, sign-out) | Browser / Client | API / Backend (PocketBase issues/validates the JWT) | PocketBase's SDK owns token storage/refresh client-side; the server only validates — no server session state to manage |
+| Household data (children CRUD) | API / Backend (PocketBase collections) | Browser / Client (api/ wrapper + TanStack Query cache) | PocketBase's REST + rules engine is the sole data authority; client caches for responsiveness only |
+| Cross-device sync (ACCT-03) | API / Backend (source of truth on every GET) | Browser / Client (refetch policy) | No push/realtime requirement in Phase 1 — plain refetch-on-focus/mount is sufficient; realtime is an available but non-required upgrade |
+| Schema / migrations | API / Backend (`pb_migrations/*.js`, applied by the PocketBase process) | — | Schema-as-code lives with the backend process, not the SPA |
+| Reverse proxy / TLS / routing | Infra (Traefik on the VPS) | — | Outside the app's build; an operational/deployment concern only |
+| CORS enforcement | API / Backend (`--origins` flag on the PocketBase process) | — | Configured at the PocketBase serve layer, not in application code |
+| `platform/` browser-only APIs | Browser / Client | — | Isolates `localStorage`/`navigator` calls per PROJECT.md Constraints, keeps Capacitor path cheap |
 
 ## Standard Stack
 
-All versions verified against the npm registry on 2026-08-27 via `npm view`.
-
 ### Core
+
 | Library | Version | Purpose | Why Standard |
-|---------|---------|---------|--------------|
-| `appwrite` (web SDK) | `26.2.0` | Appwrite Auth + TablesDB client in the browser | Official Appwrite web SDK; the only supported browser client `[VERIFIED: npm registry]` `[CITED: appwrite.io/docs/references/cloud/client-web]` |
-| `react` / `react-dom` | `19.2.8` | UI framework | Project stack decision (CLAUDE.md / PROJECT.md); largest ecosystem `[VERIFIED: npm registry]` |
-| `vite` | `8.2.2` | Build tool / dev server | De-facto SPA bundler; outputs static `dist/`. **Requires Node `^20.19.0 || >=22.12.0`** `[VERIFIED: npm registry]` |
-| `@vitejs/plugin-react` | `6.1.0` | React fast-refresh + JSX transform for Vite | Standard React+Vite plugin `[VERIFIED: npm registry]` |
-| `typescript` | `5.9.x` (recommended) — `7.0.2` is `latest` | Type safety for quota-math and status enums | Pin **5.9.x**: TS 7 (native compiler) is `latest` on npm but ESLint/Vite-plugin ecosystem support is still settling in 2026-08; language semantics are identical `[VERIFIED: npm registry]` `[ASSUMED: TS7 tooling-lag]` |
-| `@tanstack/react-query` | `5.102.7` | Server-state cache, refetch, retry | Removes hand-rolled loading/error state; is the Phase 4 offline-view mechanism `[VERIFIED: npm registry]` |
-| `react-router` | `8.3.0` | Client routing (~4 routes) | Most common React SPA router; native Cloudflare Pages SPA-fallback story. `version-7` tag = `7.18.2` if v8 churn is a concern `[VERIFIED: npm registry]` |
-| `zod` | `4.4.3` | Runtime validation of form input + date strings; shared TS types | Standard; `z.infer` gives one source of truth for DTOs `[VERIFIED: npm registry]` |
-| `date-fns` | `4.4.0` | Calendar-date helpers (used sparingly in Phase 1) | Project stack decision; avoid moment.js `[VERIFIED: npm registry]` |
+|---------|---------|---------|---------------|
+| pocketbase (JS SDK) | 0.28.0 [VERIFIED: npm registry, `npm view pocketbase version` = 0.28.0, published 2026-08-19; package identity cross-checked — `repository.url` = `git://github.com/pocketbase/js-sdk.git`, the official PocketBase org SDK repo] | Talks to the PocketBase REST/realtime/auth API from the browser | The only client library PocketBase ships/documents; framework-agnostic, matches D-02/D-04 |
+| PocketBase (server binary) | v0.40.1 [CITED: pocketbase.io/docs/going-to-production/ Dockerfile example `ARG PB_VERSION=0.40.1`; cross-checked against WebSearch "latest release v0.40.1 published August 24, 2026"] | Auth + data API + Admin UI + embedded SQLite, single binary | Locked by D-01 |
+| react | 19.2.8 [VERIFIED: npm registry] | UI framework | Unchanged from STACK.md; frontend decisions are backend-agnostic |
+| vite | 8.2.2 [VERIFIED: npm registry] | Build tool / dev server | Unchanged from STACK.md |
+| typescript | 7.0.2 (stable 5.9.x also current if 7.x tooling friction appears) [VERIFIED: npm registry] | Type safety | Unchanged from STACK.md |
+| @tanstack/react-query | 5.102.8 [VERIFIED: npm registry] | Server-state cache/refetch for the `api/` layer's data hooks | Explicitly named in CONTEXT.md D-04 ("Hooks (TanStack Query)") — already locked, not a discretionary pick |
+| zod | 4.5.1 [VERIFIED: npm registry] | Runtime validation of the `"YYYY-MM-DD"` date strings and form input | Locked by D-11's validation approach |
 
 ### Supporting
+
 | Library | Version | Purpose | When to Use |
 |---------|---------|---------|-------------|
-| `@tanstack/react-query-persist-client` | `5.102.7` | Persist query cache | Wire it in Phase 1 (thin) so Phase 4 offline-view is config-only; version-locked to `react-query` `[VERIFIED: npm registry]` |
-| `@tanstack/query-sync-storage-persister` | `5.102.7` | Persister backend | Pair with `idb-keyval` (not `localStorage`) `[VERIFIED: npm registry]` |
-| `idb-keyval` | `6.3.0` | ~600-byte IndexedDB KV wrapper | Storage target for the query persister `[VERIFIED: npm registry]` |
-| `node-appwrite` | `28.0.0` | Server SDK for the seed script (API-key auth) | Only in `scripts/`, never bundled into the client `[VERIFIED: npm registry]` (SUS: too-new — see audit) |
-| `appwrite-cli` | `27.2.1` | `appwrite init` / `appwrite push tables` — schema-as-code | Dev dependency or `npx`; not runtime `[VERIFIED: npm registry]` (SUS: too-new — see audit) |
-| `cross-env` | `10.x` | Set `TZ=America/Los_Angeles` for the timezone test run cross-platform | The date-string TZ test (PITFALLS 2); `TZ` must be set before Node starts `[ASSUMED]` |
-
-### Development Tools
-| Tool | Version | Purpose | Notes |
-|------|---------|---------|-------|
-| `vitest` | `4.1.11` | Unit tests (date validator, api/ mappers) | Same config as Vite; `V3` tag = `3.2.7` if v4 friction `[VERIFIED: npm registry]` |
-| `@testing-library/react` | `16.3.2` | Component tests (login form, children list) | Standard `[VERIFIED: npm registry]` |
-| `jsdom` | `30.0.1` | DOM env for Vitest | Standard `[VERIFIED: npm registry]` |
-| `@types/react` | `19.2.18` | React types | Match React 19 `[VERIFIED: npm registry]` |
-| `eslint` | `10.9.1` + `prettier` `3.9.6` | Lint/format | Flat config; add a rule/test forbidding `15`/`35` literals (PITFALLS 5) `[VERIFIED: npm registry]` |
+| @tanstack/react-router | 1.170.32 [VERIFIED: npm registry] | Typed routing | Recommended default for the ~2-3 Phase 1 routes (Login, Children) growing to ~4 later; Claude's Discretion per CONTEXT.md — react-router-dom 7.18.3 is an equally valid pick if preferred |
+| tailwindcss | 4.3.3 [VERIFIED: npm registry] | Styling | Optional per CLAUDE.md/CONTEXT.md discretion |
+| @vitejs/plugin-react | 6.1.1 [VERIFIED: npm registry] | Vite React plugin | Required for any Vite + React setup |
+| vitest | 4.1.11 [VERIFIED: npm registry] | Unit tests, incl. the `TZ`-shifted date-validation suite | Same Vite config; test the date-string zod schema under `TZ=America/Los_Angeles` |
 
 ### Alternatives Considered
+
 | Instead of | Could Use | Tradeoff |
 |------------|-----------|----------|
-| `react-router` | `@tanstack/react-router` `1.170.32` | Type-safe params, pairs with TanStack Query — but more ceremony than 4 routes need; either is acceptable per CONTEXT discretion |
-| `react-router` v8 | `react-router` v7 (`7.18.2`) | v7 is battle-tested; v8 is recent. Both support `createBrowserRouter`. Pick v8 unless plan-check flags churn |
-| Tailwind CSS 4 (`4.3.3`) | Plain CSS / CSS Modules | Tailwind v4 is CSS-first config (`@theme`), different from v3 tutorials. CONTEXT marks Tailwind optional; either is fine for ~4 screens. **Do not add a component library.** |
-| `crypto.randomUUID()` | a `uuid` npm package | None — `crypto.randomUUID()` is built into all target browsers and Node 24, outputs a 36-char v4 UUID that is a **valid Appwrite custom ID**. Adding `uuid` is an unnecessary dependency (PITFALLS 18: minimal deps) |
-| `node-appwrite` seed script | `appwrite tables-db create-row` CLI calls in a shell script | Node script is idempotent (catch 409), typed, and reusable; shell is more brittle |
-| TanStack Query persist in Phase 1 | Defer all persistence to Phase 4 | Wiring the ~15 lines now means Phase 4 is config-only; acceptable either way |
+| Client-supplied 15-char record ID (D-12 resolution) | PocketBase auto-ID + separate `client_token` unique field | Auto-ID avoids the 15-char-format constraint entirely and is simpler to generate correctly, at the cost of a second unique-indexed column and an extra "look up by client_token" step on retry. Chosen: client-supplied ID — fewer moving parts, PocketBase already treats a duplicate `id` as the natural idempotency check (400 on retry = no-op), no second column needed. |
+| TanStack Router | react-router-dom 7.18.3 | Both current and valid; TanStack Router's type-safe route params fit the mostly-typed codebase slightly better, but this is genuinely discretionary per CONTEXT.md. |
+| PocketBase realtime (`subscribe()`) for ACCT-03 | Plain TanStack Query refetch (staleTime + refetchOnWindowFocus) | Realtime is documented and available at no extra dependency cost, but ACCT-03 only requires "appears on the other after sync," not live push. Starting with polling/refetch avoids managing a persistent WebSocket connection and its reconnect/backoff logic in Phase 1; realtime is a clean addition later without a data-model change. |
 
 **Installation:**
 ```bash
-npm create vite@latest careshift -- --template react-ts
-cd careshift
-npm install appwrite @tanstack/react-query @tanstack/react-query-persist-client \
-  @tanstack/query-sync-storage-persister idb-keyval react-router zod date-fns
-npm install -D typescript@5.9 vitest @testing-library/react @testing-library/jest-dom \
-  jsdom @vitejs/plugin-react eslint prettier cross-env node-appwrite appwrite-cli
-# optional styling:
-# npm install tailwindcss @tailwindcss/vite
+npm install pocketbase react react-dom
+npm install -D vite @vitejs/plugin-react typescript vitest
+npm install @tanstack/react-query zod
+# discretionary:
+npm install @tanstack/react-router   # or react-router-dom
+npm install -D tailwindcss @tailwindcss/vite
 ```
 
-**Version verification (run before locking the plan):**
-```bash
-npm view appwrite version          # expect >= 26.x  (object-args SDK)
-npm view node-appwrite version     # server SDK for seed script
-npm view appwrite-cli version      # schema push
-node --version                     # must satisfy Vite 8: ^20.19 || >=22.12
-```
+**Version verification:** All versions above were checked live against the npm registry on 2026-08-28 via `npm view <pkg> version`. The PocketBase server binary version was cross-checked against the official docs' own Dockerfile example plus an independent WebSearch of the GitHub releases page — both agree on v0.40.1 as current at research time. Re-verify the server binary version at deploy time since PocketBase ships frequent point releases.
 
 ## Package Legitimacy Audit
 
-Ran `gsd-tools query package-legitimacy check --ecosystem npm` for all packages on 2026-08-27.
-
-| Package | Registry | Age | Downloads/wk | Source Repo | Verdict | Disposition |
-|---------|----------|-----|--------------|-------------|---------|-------------|
-| `appwrite` | npm | est. 5+ yrs | ~41k | github.com/appwrite/sdk-for-web | OK | Approved |
-| `node-appwrite` | npm | est. 5+ yrs (v28 published 2026-08-14) | ~55k | github.com/appwrite/sdk-for-node | SUS (`too-new`) | Approved — flag reflects release recency only; official Appwrite org repo, healthy downloads. Pin exact version. |
-| `appwrite-cli` | npm | est. 4+ yrs (v27.2.1 published 2026-08-25) | ~3.6k | github.com/appwrite/sdk-for-cli | SUS (`too-new`) | Approved — official Appwrite CLI; low downloads normal for a CLI. Pin exact version. |
-| `react` / `react-dom` | npm | years | ~170M / ~162M | github.com/facebook/react | OK | Approved |
-| `vite` | npm | years | ~173M | github.com/vitejs/vite | SUS (`too-new`) | Approved — false positive; v8.2.2 is days old but Vite is mainstream |
-| `typescript` | npm | years | ~274M | github.com/microsoft/TypeScript | OK | Approved (pin 5.9.x, not `latest` 7.0.2) |
-| `@tanstack/react-query` | npm | years | ~67M | github.com/TanStack/query | SUS (`too-new`) | Approved — false positive (frequent releases) |
-| `@tanstack/react-query-persist-client` | npm | years | ~2.7M | github.com/TanStack/query | SUS (`too-new`) | Approved — same monorepo as react-query |
-| `@tanstack/query-sync-storage-persister` | npm | years | ~1M | github.com/TanStack/query | SUS (`too-new`) | Approved — same monorepo |
-| `react-router` | npm | years | (mainstream) | github.com/remix-run/react-router | — | Approved |
-| `zod` | npm | years | ~272M | github.com/colinhacks/zod | OK | Approved |
-| `date-fns` | npm | years | ~101M | github.com/date-fns/date-fns | OK | Approved |
-| `vitest` | npm | years | ~96M | github.com/vitest-dev/vitest | SUS (`too-new`) | Approved — false positive |
-| `@vitejs/plugin-react` | npm | years | ~84M | github.com/vitejs/vite-plugin-react | SUS (`too-new`) | Approved — false positive |
-| `jsdom` | npm | years | ~97M | github.com/jsdom/jsdom | SUS (`too-new`) | Approved — false positive |
-| `idb-keyval` | npm | years | ~8.5M | github.com/jakearchibald/idb-keyval | OK | Approved |
-| `@testing-library/react` | npm | years | ~56M | github.com/testing-library/react-testing-library | OK | Approved |
-| `vite-plugin-pwa` | npm | years | ~4.3M | github.com/vite-pwa/vite-plugin-pwa | OK | **Not installed in Phase 1** (D-05) — listed for Phase 4 |
+| Package | Registry | Age (latest publish) | Downloads/wk | Source Repo | Verdict | Disposition |
+|---------|----------|----------------------|--------------|--------------|---------|-------------|
+| pocketbase | npm | 2026-08-19 | 225,515 | github.com/pocketbase/js-sdk | SUS ("too-new") | **False-positive** — heuristic flags recent *version* publish, not package age; repo matches the official PocketBase GitHub org, download count is substantial for a scoped-audience SDK. Approved without a checkpoint. |
+| react / react-dom | npm | 2026-07-21 | 173M / 162M | github.com/react/react | OK | Approved |
+| vite | npm | 2026-08-20 | 175.9M | github.com/vitejs/vite | SUS ("too-new") | **False-positive** — same recency heuristic; hundreds of millions of weekly downloads, canonical repo. Approved without a checkpoint. |
+| typescript | npm | 2026-07-08 | 275.9M | github.com/microsoft/TypeScript | OK | Approved |
+| zod | npm | 2026-08-28 | 275.4M | github.com/colinhacks/zod | SUS ("too-new") | **False-positive** — published same day as this research pass; canonical repo, dominant download share. Approved without a checkpoint. |
+| @tanstack/react-router | npm | 2026-08-22 | 23.3M | github.com/TanStack/router | SUS ("too-new") | **False-positive** — active TanStack monorepo release cadence; canonical repo. Approved without a checkpoint. |
+| react-router-dom | npm | 2026-08-28 | 43.5M | github.com/remix-run/react-router | SUS ("too-new") | **False-positive** — same pattern; canonical repo. Approved without a checkpoint. |
+| tailwindcss | npm | 2026-07-16 | 127.3M | github.com/tailwindlabs/tailwindcss | OK | Approved |
+| vitest | npm | 2026-08-18 | 98.4M | github.com/vitest-dev/vitest | SUS ("too-new") | **False-positive** — same pattern; canonical repo. Approved without a checkpoint. |
 
 **Packages removed due to [SLOP] verdict:** none.
-**Packages flagged [SUS]:** all SUS verdicts are the `too-new` heuristic firing on (a) mainstream packages that ship very frequently (`vite`, `vitest`, `@tanstack/*`, `jsdom`, `@vitejs/plugin-react`) and (b) the official Appwrite SDKs (`node-appwrite`, `appwrite-cli`) which also release on a short cadence. All have official org repositories and established download histories. **Analyst disposition: none require a `checkpoint:human-verify` gate.** If GSD policy mandates a gate for any SUS verdict, batch all seven into one human-verify checkpoint ("confirm these are the well-known mainstream/official packages") rather than one per package. No package here was discovered via WebSearch/training-data only — every one is named in official Appwrite docs or the project's own CLAUDE.md stack table.
+**Packages flagged as suspicious [SUS]:** pocketbase, vite, zod, @tanstack/react-router, react-router-dom, vitest — all six share the identical "too-new" reason, which the legitimacy tool derives from *most recent version's publish date*, not package provenance. Every flagged package has an authoritative GitHub org repo match and download counts in the tens-to-hundreds of millions per week (or, for the narrower `pocketbase` SDK, 225K/wk against a genuinely small total addressable audience). **No `checkpoint:human-verify` is warranted for these** — the planner should treat this table as the completed verification rather than re-gating the install. If any future dependency shows `SUS`/`SLOP` with a *low* download count or *no* matching repo, that is the actual signal to gate on.
 
 ## Architecture Patterns
 
 ### System Architecture Diagram
 
 ```
-                         ┌───────────────────────────────────────────────┐
-   parent's phone A ───► │  Cloudflare Pages (static CDN, global)         │
-   parent's phone B ───► │  serves dist/  — index.html, JS, CSS, icons,   │
-                         │  self-hosted fonts, _redirects (/* → /index)   │  ← NO personal data here
-                         └───────────────────────┬───────────────────────┘
-                                                 │  loads SPA
-                                                 ▼
-              ┌────────────────────────────────────────────────────────────────┐
-              │                   BROWSER  (React 19 SPA)                       │
-              │                                                                │
-              │  routes/         Login · Children · Settings(stub) · Overview(stub)
-              │      │                                                         │
-              │      ▼                                                         │
-              │  hooks/  useSession · useChildren   (TanStack Query wrappers)  │
-              │      │            │  cache ↔ persist → IndexedDB (idb-keyval)  │
-              │      ▼            ▼                                            │
-              │  src/api/*   auth.ts · children.ts · client.ts · map.ts · ids.ts│
-              │              (THE ONLY place `import ... from "appwrite"`)      │
-              │      │                                                         │
-              │  src/platform/  storage · env · isStandalone (browser-only)    │
-              │      │                                                         │
-              │  src/schemas/   zod: ymd, childInput   (shared with DTO types) │
-              └──────┼─────────────────────────────────────────────────────────┘
-                     │  HTTPS  (absolute URL from VITE_APPWRITE_ENDPOINT)
-                     │  session: cross-site cookie (blocked on Safari) → localStorage `cookieFallback`
-                     ▼
-        ┌──────────────────────────────────────────────────────────────┐
-        │        Appwrite Cloud — Frankfurt region (fra.cloud...)       │
-        │                                                              │
-        │   Auth          createEmailPasswordSession · get · deleteSession('current')
-        │                 createRecovery → email → updateRecovery       │
-        │                 (SMTP: Cloud default sender)                  │
-        │                                                              │
-        │   Databases /   database "careshift"                          │
-        │   TablesDB        children  (name, birth_date?, archived_at?) │
-        │                   parents   (display_name)   × 2 seeded rows  │
-        │                   year_configs (year uniq, per_child_limit,   │
-        │                                 per_parent_cap) × 2026 seed   │
-        │                 table-level perms: Role.users() r/c/u         │
-        │                 row security: OFF                             │
-        └──────────────────────────────────────────────────────────────┘
-                     ▲
-                     │  one-time / CI  (server API key, NEVER in client bundle)
-        ┌────────────┴───────────────┐        ┌───────────────────────────────┐
-        │ appwrite push tables        │        │ scripts/seed.mjs              │
-        │ (appwrite.config.json)      │        │ node-appwrite: upsert parents │
-        │  — schema as code (D-03)    │        │ + year_configs 2026 (15/35)  │
-        └─────────────────────────────┘        └───────────────────────────────┘
+┌──────────────────────────────────────────────────────────────────┐
+│                CLIENT — bare SPA on Cloudflare Pages               │
+│                                                                      │
+│   ┌────────────┐        ┌──────────────┐                           │
+│   │ LoginRoute │        │ ChildrenRoute │        (~2-3 routes,      │
+│   └─────┬──────┘        └──────┬────────┘         Phase 1 scope)   │
+│         └───────────┬──────────┘                                    │
+│              ┌───────┴────────┐                                     │
+│              │  hooks/ (TanStack Query)  │  useAuth / useChildren   │
+│              │  cache, refetch-on-focus  │                          │
+│              └───────┬────────┘                                     │
+│              ┌───────┴────────┐                                     │
+│              │   src/api/*.ts  │  ◄── ONLY place `pocketbase` SDK   │
+│              │  (D-04 seam)    │      is imported                   │
+│              └───────┬────────┘                                     │
+│              ┌───────┴────────┐                                     │
+│              │  platform/      │  localStorage / navigator wrapper  │
+│              └───────┬────────┘                                     │
+└──────────────────────┼──────────────────────────────────────────────┘
+                        │  HTTPS  (Authorization: Bearer <token>)
+                        │  PocketBase JS SDK → env-var endpoint URL
+┌──────────────────────┼──────────────────────────────────────────────┐
+│                       ▼                                              │
+│              Traefik (existing, on the Hetzner VPS)                  │
+│              new subdomain → TLS (Let's Encrypt) → routes to:        │
+│                        │                                              │
+│              ┌─────────┴─────────┐                                   │
+│              │  PocketBase        │  Podman container                │
+│              │  (single Go binary)│  matches Foundry VTT's           │
+│              │  ┌───────────────┐ │  deployment convention           │
+│              │  │ pb_migrations/│ │  ← baked into image / mounted    │
+│              │  │ (schema-as-   │ │    applied on every boot         │
+│              │  │  code, git)   │ │                                  │
+│              │  └───────────────┘ │                                  │
+│              │  ┌───────────────┐ │                                  │
+│              │  │ users (auth)  │ │  ← default collection, shared    │
+│              │  │ _superusers   │ │  ← Admin UI login, VPS owner only│
+│              │  │ children      │ │  ← @request.auth.id != "" rule  │
+│              │  │ parents       │ │  ← 2 seeded rows                 │
+│              │  │ year_configs  │ │  ← 2026 = 15/35 seeded row       │
+│              │  └───────────────┘ │                                  │
+│              │  ┌───────────────┐ │                                  │
+│              │  │ pb_data/      │ │  ← PERSISTED VOLUME              │
+│              │  │  data.db      │ │    (survives container restart;  │
+│              │  │  (_migrations │ │     holds actual rows + applied- │
+│              │  │   ledger)     │ │     migrations ledger)           │
+│              │  └───────────────┘ │                                  │
+│              └────────────────────┘                                  │
+└────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Recommended Project Structure
 
-Single Vite package (no monorepo — there is no server to share code with; the `shared/` split in ARCHITECTURE.md assumed a custom API server that D-01/D-02 removed).
-
 ```
-careshift/
-├── appwrite.config.json        # schema-as-code: database, tables, columns, indexes, permissions (D-03)
-├── .env.local                  # VITE_APPWRITE_* (gitignored)   — NEVER put the API key here
-├── .env.seed                   # APPWRITE_API_KEY for scripts/   (gitignored, separate file)
-├── public/
-│   ├── _redirects              # "/*  /index.html  200"  — Cloudflare Pages SPA fallback
-│   └── fonts/                  # self-hosted woff2 (no Google Fonts) — or use a system font stack
-├── scripts/
-│   └── seed.mjs                # node-appwrite; idempotent upsert of parents + year_configs
-├── src/
-│   ├── api/                    # ⚠ ONLY folder that imports `appwrite` (D-04)
-│   │   ├── client.ts           # new Client().setEndpoint(env).setProject(env); Account + TablesDB singletons
-│   │   ├── ids.ts              # newId() = crypto.randomUUID()
-│   │   ├── errors.ts           # isConflict(e) → e.code === 409 ; isUnauthorized(e) → 401
-│   │   ├── map.ts              # toChild(row) / toYearConfig(row) / toParent(row): Appwrite row → app DTO
-│   │   ├── types.ts            # app-owned DTOs: Child, Parent, YearConfig, Session  (NOT Models.Row)
-│   │   ├── auth.ts             # login, logout, getCurrentUser, requestPasswordReset, completePasswordReset
-│   │   ├── children.ts         # listChildren, createChild, updateChild, archiveChild, restoreChild
-│   │   └── config.ts           # getYearConfig(year), listParents  (read-only in P1; Phase 3 adds writes)
-│   ├── hooks/                  # thin TanStack Query wrappers (disposable)
-│   │   ├── useSession.ts
-│   │   └── useChildren.ts
-│   ├── schemas/                # zod; z.infer feeds src/api/types.ts
-│   │   ├── date.ts             # ymd string schema + isValidYmd()  (TZ-safe, UTC-based)
-│   │   └── child.ts            # childInput, childPatch
-│   ├── platform/               # browser-only APIs behind a seam (D-06)
-│   │   ├── env.ts              # typed import.meta.env access + fail-fast if missing
-│   │   └── standalone.ts       # display-mode / navigator.standalone detection (used lightly in P1)
-│   ├── routes/
-│   │   ├── Login.tsx
-│   │   ├── RecoveryReset.tsx   # reads ?userId & ?secret from the recovery email link
-│   │   ├── Children.tsx        # add / rename / set-clear birthdate / archive / restore / list
-│   │   ├── Settings.tsx        # placeholder (Phase 3 owns CONF-01..04)
-│   │   └── Overview.tsx        # placeholder (Phase 3 owns QUOTA-*)
-│   ├── components/             # presentational only — no `appwrite`, no query hooks
-│   ├── lib/queryClient.ts      # QueryClient + persist wiring (thin)
-│   ├── App.tsx                 # router + auth gate (redirect to /login when getCurrentUser() throws 401)
-│   └── main.tsx
-└── vite.config.ts
+shared/
+  schema.ts            # zod schemas: dateString, ChildDTO, ...
+pb_migrations/          # PocketBase schema-as-code, applied on server start
+  1700000000_create_children_collection.js
+  1700000001_create_parents_collection.js
+  1700000002_create_year_configs_collection.js
+  1700000003_seed_parents.js
+  1700000004_seed_year_config_2026.js
+  1700000005_set_users_token_duration.js
+src/
+  api/
+    client.ts          # new PocketBase(baseUrl); ONLY file importing 'pocketbase'
+    auth.ts             # login, logout, getSession
+    children.ts         # listChildren, createChild, updateChild, archiveChild, restoreChild
+  hooks/
+    useAuth.ts
+    useChildren.ts
+  routes/
+    Login.tsx
+    Children.tsx
+  platform/
+    storage.ts           # wraps localStorage access
+  main.tsx
+Dockerfile               # Alpine-based, per pocketbase.io/docs/going-to-production/
 ```
 
-### Pattern 1: The `src/api/` seam — object-argument Appwrite SDK
+### Pattern 1: The `api/client.ts` seam wrapping the PocketBase SDK
 
-**What:** All Appwrite access is plain async functions returning app-owned DTOs. Components/hooks never import `appwrite`.
-**When to use:** every backend call, always.
+**What:** A single module constructing `new PocketBase(import.meta.env.VITE_PB_URL)` and exporting the instance (or a thin accessor). Every other `api/*.ts` file imports from here, never from `'pocketbase'` directly.
+**When to use:** Always — this is D-04, a locked decision.
 **Example:**
-```ts
+```typescript
 // src/api/client.ts
-// Source: appwrite.io/docs/references/cloud/client-web + quick-start (verified 2026-08-27)
-import { Client, Account, TablesDB } from 'appwrite';
-import { env } from '../platform/env';
+// Source: pocketbase.io/docs/ (SDK usage pattern) — CITED
+import PocketBase from 'pocketbase';
 
-const client = new Client()
-  .setEndpoint(env.APPWRITE_ENDPOINT)   // e.g. https://fra.cloud.appwrite.io/v1
-  .setProject(env.APPWRITE_PROJECT_ID);
-
-export const account = new Account(client);
-export const tablesDB = new TablesDB(client);
-export const DB = env.APPWRITE_DATABASE_ID;
+export const pb = new PocketBase(import.meta.env.VITE_PB_URL);
+// SDK default: LocalAuthStore persists to localStorage under key 'pocketbase_auth'
+// and auto-syncs across browser tabs via the storage event.
 ```
-```ts
-// src/api/auth.ts  — NOTE: object args (SDK >= v19). Positional args are deprecated.
-import { account } from './client';
-import { isUnauthorized } from './errors';
 
-export async function login(email: string, password: string) {
-  return account.createEmailPasswordSession({ email, password }); // concurrent sessions: do NOT deleteSessions first
-}
-export async function logout() {
-  await account.deleteSession({ sessionId: 'current' });          // ends THIS device only (D-09)
-}
-export async function getCurrentUser() {
-  try { return await account.get(); }
-  catch (e) { if (isUnauthorized(e)) return null; throw e; }      // 401 => no session
-}
-export async function requestPasswordReset(email: string) {
-  return account.createRecovery({ email, url: `${env.APP_ORIGIN}/reset` }); // url host must be a registered platform
-}
-export async function completePasswordReset(userId: string, secret: string, password: string) {
-  return account.updateRecovery({ userId, secret, password });     // 3 params in current web SDK
-}
-```
-```ts
+### Pattern 2: Client-supplied 15-char idempotent record ID (D-12 resolution)
+
+**What:** Generate a 15-character ID client-side and pass it explicitly as `id` on create; on a 400 response whose `data.id` error code indicates a uniqueness violation, treat the create as already-succeeded (fetch and return the existing record) rather than surfacing an error.
+**When to use:** Every create call in `api/*.ts` for collections where retried-create-must-not-duplicate matters (`children` now, `entries` in Phase 2).
+**Example:**
+```typescript
 // src/api/children.ts
-import { Query } from 'appwrite';
-import { tablesDB, DB } from './client';
-import { newId } from './ids';
-import { isConflict } from './errors';
-import { toChild } from './map';
+// Source: pocketbase.io/docs/api-records/ ("Optional id: String — 15 characters
+// string to store as record ID. If not set, it will be auto generated.") — CITED
+import { pb } from './client';
 
-export async function listChildren() {
-  const res = await tablesDB.listRows({
-    databaseId: DB, tableId: 'children',
-    queries: [Query.orderAsc('name'), Query.limit(200)],
-  });
-  return res.rows.map(toChild);            // TablesDB list response is { total, rows }
+// PocketBase's own generator uses a 15-char alphanumeric string; mirror that shape
+// client-side (do NOT use crypto.randomUUID() — that's 36 chars and will be rejected).
+function generateRecordId(): string {
+  const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+  let id = '';
+  for (let i = 0; i < 15; i++) id += chars[Math.floor(Math.random() * chars.length)];
+  return id;
 }
 
-export async function createChild(input: { name: string; birthDate: string | null }) {
-  const rowId = newId();                    // crypto.randomUUID() — 36-char v4 UUID, valid Appwrite ID
+export async function createChild(dto: { name: string; birthDate?: string }) {
+  const id = generateRecordId();
   try {
-    const row = await tablesDB.createRow({
-      databaseId: DB, tableId: 'children', rowId,
-      data: { name: input.name, birth_date: input.birthDate, archived_at: null },
-    });
-    return toChild(row);
-  } catch (e) {
-    if (isConflict(e)) {                    // 409 => retried create already succeeded (PITFALLS 11)
-      const row = await tablesDB.getRow({ databaseId: DB, tableId: 'children', rowId });
-      return toChild(row);
+    const record = await pb.collection('children').create({ id, ...dto });
+    return mapChildRecord(record);
+  } catch (err: any) {
+    // A retried create with the same client-generated id trips PocketBase's
+    // unique constraint on `id` and returns 400 with data.id present.
+    if (err?.status === 400 && err?.data?.data?.id) {
+      const existing = await pb.collection('children').getOne(id);
+      return mapChildRecord(existing);
     }
-    throw e;
+    throw err;
   }
 }
-
-export const archiveChild = (id: string) =>
-  tablesDB.updateRow({ databaseId: DB, tableId: 'children', rowId: id, data: { archived_at: todayYmd() } }).then(toChild);
-export const restoreChild = (id: string) =>
-  tablesDB.updateRow({ databaseId: DB, tableId: 'children', rowId: id, data: { archived_at: null } }).then(toChild);
 ```
 
-### Pattern 2: Date-only as a TZ-safe `"YYYY-MM-DD"` string (D-11, PITFALLS 2)
+### Pattern 3: Migration creating an authenticated-only collection
 
-**What:** Dates are strings end-to-end. Never a `Date`, never Appwrite `datetime`.
+**What:** A `pb_migrations/*.js` file creating the `children` collection with List/View/Create/Update/Delete rules all set to `@request.auth.id != ""` (any authenticated user of the shared account — not owner-scoped, since there's exactly one household).
+**When to use:** Every application collection (`children`, `parents`, `year_configs`).
 **Example:**
-```ts
-// src/schemas/date.ts
-import { z } from 'zod';
-
-/** TZ-safe: only integer parts + UTC round-trip; no local Date construction. */
-export function isValidYmd(s: string): boolean {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
-  if (!m) return false;
-  const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
-  const dt = new Date(Date.UTC(y, mo - 1, d));
-  return dt.getUTCFullYear() === y && dt.getUTCMonth() === mo - 1 && dt.getUTCDate() === d;
-}
-export const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
-  .refine(isValidYmd, 'Not a real calendar date');   // rejects 2026-02-29, 2026-13-01
-
-// src/api/dates.ts  — "today" in the PARENT's local zone, NOT UTC
-export function todayYmd(): string {
-  const n = new Date();
-  const p = (x: number) => String(x).padStart(2, '0');
-  return `${n.getFullYear()}-${p(n.getMonth() + 1)}-${p(n.getDate())}`; // never .toISOString().slice(0,10)
-}
+```javascript
+// pb_migrations/1700000000_create_children_collection.js
+// Source: pocketbase.io/docs/js-migrations/ and
+// pocketbase.io/docs/api-rules-and-filters/ ("Allow only registered users:
+// @request.auth.id != \"\"") — CITED
+migrate((app) => {
+  let collection = new Collection({
+    type: 'base',
+    name: 'children',
+    listRule: '@request.auth.id != ""',
+    viewRule: '@request.auth.id != ""',
+    createRule: '@request.auth.id != ""',
+    updateRule: '@request.auth.id != ""',
+    deleteRule: null, // superuser-only; Phase 1 never hard-deletes (D-16)
+    fields: [
+      { type: 'text', name: 'name', required: true, max: 200 },
+      { type: 'date', name: 'birth_date', required: false },
+      { type: 'date', name: 'archived_at', required: false },
+    ],
+  });
+  app.save(collection);
+}, (app) => {
+  const collection = app.findCollectionByNameOrId('children');
+  app.delete(collection);
+});
 ```
 
-### Pattern 3: DTO mapping — Appwrite row → app type
+### Pattern 4: Setting a long-lived auth token duration on the default `users` collection
 
-```ts
-// src/api/map.ts
-import type { Child } from './types';
-export function toChild(row: any): Child {
-  return {
-    id: row.$id,
-    name: row.name,
-    birthDate: row.birth_date ?? null,       // "YYYY-MM-DD" | null
-    archivedAt: row.archived_at ?? null,
-    createdAt: row.$createdAt,               // ISO string, server-maintained (D-13)
-    updatedAt: row.$updatedAt,               // ISO string — future stale-edit guard compares this
-  };
-}
-```
-```ts
-// src/api/types.ts  (app-owned; do NOT export Appwrite Models.* to the rest of the app)
-export interface Child { id: string; name: string; birthDate: string | null; archivedAt: string | null; createdAt: string; updatedAt: string; }
-export interface Parent { id: string; displayName: string; }
-export interface YearConfig { year: number; perChildLimit: number; perParentCap: number; }
-```
-
-### Pattern 4: `appwrite.config.json` schema-as-code
-
-**What:** `appwrite init project` (CLI) generates it; edit and `appwrite push tables` applies it. The CLI diffs local vs remote and updates columns in place where possible.
-**Example (shape — confirm exact keys against what `appwrite init` emits):**
-```jsonc
-{
-  "projectId": "<PROJECT_ID>",
-  "endpoint": "https://fra.cloud.appwrite.io/v1",
-  "tablesDB": [ { "$id": "careshift", "name": "careshift", "enabled": true } ],
-  "tables": [
-    {
-      "$id": "children",
-      "databaseId": "careshift",
-      "name": "children",
-      "$permissions": ["read(\"users\")", "create(\"users\")", "update(\"users\")"],  // no delete: soft-delete only (D-16)
-      "rowSecurity": false,
-      "columns": [
-        { "key": "name",        "type": "string",  "size": 100, "required": true  },
-        { "key": "birth_date",  "type": "string",  "size": 10,  "required": false },   // "YYYY-MM-DD" | null (D-18)
-        { "key": "archived_at", "type": "string",  "size": 10,  "required": false }    // "YYYY-MM-DD" | null (D-16)
-      ],
-      "indexes": []
-    },
-    {
-      "$id": "parents",
-      "databaseId": "careshift",
-      "name": "parents",
-      "$permissions": ["read(\"users\")"],   // seeded + read-only in P1; Phase 3 may add update for rename
-      "rowSecurity": false,
-      "columns": [ { "key": "display_name", "type": "string", "size": 100, "required": true } ],
-      "indexes": []
-    },
-    {
-      "$id": "year_configs",
-      "databaseId": "careshift",
-      "name": "year_configs",
-      "$permissions": ["read(\"users\")"],   // seeded; Phase 3 adds create/update for CONF-01..04
-      "rowSecurity": false,
-      "columns": [
-        { "key": "year",            "type": "integer", "required": true },
-        { "key": "per_child_limit", "type": "integer", "required": true },
-        { "key": "per_parent_cap",  "type": "integer", "required": true }
-      ],
-      "indexes": [ { "key": "uniq_year", "type": "unique", "columns": ["year"] } ]   // D-14: one row per year
-    }
-  ]
-}
-```
-
-### Pattern 5: Idempotent seed script (no CLI data command exists)
-
-```js
-// scripts/seed.mjs  — run once (or in CI). Uses a SERVER API key; never bundled.
-import { Client, TablesDB } from 'node-appwrite';
-const client = new Client()
-  .setEndpoint(process.env.APPWRITE_ENDPOINT)
-  .setProject(process.env.APPWRITE_PROJECT_ID)
-  .setKey(process.env.APPWRITE_API_KEY);          // Databases scope
-const db = new TablesDB(client);
-const DB = process.env.APPWRITE_DATABASE_ID;
-
-const upsert = async (tableId, rowId, data) => {
-  try { await db.createRow({ databaseId: DB, tableId, rowId, data }); console.log('created', tableId, rowId); }
-  catch (e) { if (e.code === 409) console.log('exists', tableId, rowId); else throw e; }
-};
-
-await upsert('parents', 'parent-a', { display_name: 'Parent A' });   // stable IDs — Phase 2 entries reference these (D-15)
-await upsert('parents', 'parent-b', { display_name: 'Parent B' });
-await upsert('year_configs', 'yc-2026', { year: 2026, per_child_limit: 15, per_parent_cap: 35 }); // D-14
+**What:** A migration explicitly setting `authToken.duration` on the built-in `users` auth collection (do not rely on PocketBase's shipped default, which sources disagree on — 7 or 14 days — and which is too short for "close and reopen the app, stay signed in").
+**When to use:** Once, in Phase 1 setup, before the shared account is provisioned.
+**Example:**
+```javascript
+// pb_migrations/1700000005_set_users_token_duration.js
+// Source: pocketbase.io/docs/collections/ (Auth collection "Token options") — CITED,
+// exact default value LOW confidence (sources disagree 7d vs 14d) — set explicitly
+// rather than relying on the default.
+migrate((app) => {
+  const users = app.findCollectionByNameOrId('users');
+  users.authToken.duration = 60 * 60 * 24 * 90; // 90 days, in seconds
+  app.save(users);
+});
 ```
 
 ### Anti-Patterns to Avoid
-- **Positional SDK args** (`account.createEmailPasswordSession(email, password)`) — deprecated since web SDK v19; every old tutorial uses it. Use the options object.
-- **`databases.createDocument(...)`** — the service is `TablesDB` and the method is `createRow` in the 1.8-era SDK. `Databases`/`createDocument` may still alias but docs and types now lead with TablesDB.
-- **`ID.unique()` for creates** — D-12 requires a client UUID as `rowId` so a retried create is a 409 no-op, not a duplicate.
-- **Appwrite `datetime` column for calendar dates** — it is a full ISO timestamp; storing "2026-01-01" round-trips through UTC and can shift a day (PITFALLS 2). Use `string` size 10.
-- **`account.deleteSessions()` on login or logout** — that kills the other parent's phone (PITFALLS 17). Logout uses `deleteSession({ sessionId: 'current' })`.
-- **`new Date("2026-01-01")` / `.toISOString().slice(0,10)`** — UTC-parsed; off-by-one near midnight. Use integer-part helpers.
-- **Importing `appwrite` outside `src/api/`** — breaks the D-04 portability seam.
-- **`vite-plugin-pwa` / any `sw.js` in Phase 1** — D-05 defers all service-worker work to Phase 4 so the precached shell is the finished one.
-- **Any `15` or `35` literal in `src/`** — PITFALLS 5; read `year_configs`. (No read surface in P1, but the constant must not appear.)
-- **Google Fonts `<link>` / analytics snippet / Sentry** — PITFALLS 18 / D-20. Self-host fonts or use a system stack.
-- **API key in `.env.local` / any `VITE_` var** — anything `VITE_`-prefixed is inlined into the public bundle. The seed key lives in a separate gitignored file used only by `scripts/`.
+
+- **Relying on PocketBase's default `authToken.duration`:** Undocumented-consistently value (7d vs 14d claims conflict in sources). Set it explicitly via migration.
+- **Using `crypto.randomUUID()` as a PocketBase record ID:** 36 characters; PocketBase's `id` field constraint is 15 characters — the create call will 400.
+- **Treating CORS as an authorization boundary:** PocketBase's `--origins` flag controls browser CORS headers only; actual access control is the collection API rules (`@request.auth.id != ""`). A misconfigured rule is exploitable regardless of CORS.
+- **Expecting `pb.authStore.clear()` to revoke the token server-side:** It only clears the client's local copy. The token remains cryptographically valid until it naturally expires (see Session Model finding) — this is a PocketBase architectural property, not a bug to work around in Phase 1.
+- **Storing `entries`/`children` timestamps via PocketBase's `date` field for "date-only" semantics without validation:** PocketBase's `date` type stores a full ISO datetime internally; without app-level zod validation enforcing `YYYY-MM-DD` and stripping any time component, a value like `2026-01-01T23:00:00Z` can silently round-trip and reintroduce Pitfall 2 (timestamp-induced year-boundary bugs).
 
 ## Don't Hand-Roll
 
 | Problem | Don't Build | Use Instead | Why |
-|---------|-------------|-------------|-----|
-| Auth, password hashing, login rate-limit, recovery tokens | Custom JWT / bcrypt / reset-token table | Appwrite Account API (`createEmailPasswordSession`, `createRecovery`/`updateRecovery`) | Argon2, abuse protection, 1-hour token expiry, email send all built in `[CITED: appwrite.io/docs/products/auth]` |
-| Concurrent multi-device sessions | Custom device/refresh-token table | Appwrite sessions (default 10 per user, individually revocable) | Native; `deleteSession('current')` vs `deleteSessions()` `[CITED: appwrite.io/docs/products/auth/security]` |
-| Unique document IDs / idempotency keys | `uuid` npm package, nanoid, server autoincrement | `crypto.randomUUID()` | Built into browsers + Node 24; 36-char v4 is a valid Appwrite custom ID; zero deps |
-| Schema migrations | Hand-written migration runner, console clickops | `appwrite.config.json` + `appwrite push tables` | Diffs and updates in place; reviewable in git (D-03) `[CITED: appwrite.io/docs/tooling/command-line]` |
-| Server-state fetching / caching / retry / dedupe | `useEffect` + `useState` fetch soup | TanStack Query | Also the Phase 4 offline-view hydration path |
-| Date-string validation | A date parser | zod regex + `isValidYmd()` UTC round-trip | ~8 lines, TZ-safe, no library edge cases |
-| SPA deep-link fallback | Custom 404 handler / hash routing hacks | Cloudflare Pages auto-SPA + `public/_redirects` `/* /index.html 200` | Pages treats a build with no top-level `404.html` as an SPA `[CITED: developers.cloudflare.com]` |
-| "Is the user logged in?" | Reading `localStorage` directly | `account.get()` → 401 means no session | The SDK owns the token format (cookie or `cookieFallback`) |
+|---------|-------------|--------------|-----|
+| Auth token storage/refresh | A custom localStorage token manager | PocketBase SDK's default `LocalAuthStore` | Already handles persistence, cross-tab sync (`storage` event), and exposes `pb.authStore.isValid`/`.onChange()` |
+| Per-field validation error mapping | Custom error-parsing logic per form | PocketBase's structured 400 response (`data.<field>.code`/`.message`) | Already field-keyed; the `api/` wrapper just needs to surface `err.data.data` |
+| Schema-as-code / migration runner | A hand-rolled SQL migration script + runner | PocketBase's built-in `pb_migrations/*.js` + `--automigrate` | Ships with the binary, tracks applied state in `_migrations`, diffable JS files in git (D-03) |
+| CORS handling | A reverse-proxy CORS shim | PocketBase's native `--origins` flag | Built into the serve command; one flag, wildcard support |
 
-**Key insight:** Phase 1 is almost entirely wiring managed services correctly. The only original code is the `src/api/` seam, the date helpers, and ~4 screens. Every place you feel like writing infrastructure (tokens, IDs, migrations, fetch plumbing) is a place the stack already solves it.
-
-## Runtime State Inventory
-
-Greenfield repository — Phase 1 *creates* the runtime state that later rename/refactor phases would inventory. Captured here so later phases know what exists:
-
-| Category | Items Created In Phase 1 | Action Required Later |
-|----------|--------------------------|------------------------|
-| Stored data | Appwrite tables `children`, `parents` (rows `parent-a`/`parent-b`), `year_configs` (row `yc-2026`). Table IDs and the two parent row IDs are **referenced by Phase 2 `entries`** — do not rename. | Any future rename = data migration |
-| Live service config | Appwrite Cloud project: region **Frankfurt (immutable after creation)**; Auth settings (session length, password policy); **Web platform allow-list** (`localhost`, `*.pages.dev`, custom domain); SMTP sender. None of this is in git — document it in the plan / a `docs/appwrite-console.md`. | Re-enter manually if the project is recreated |
-| OS-registered state | None | — |
-| Secrets / env vars | Client: `VITE_APPWRITE_ENDPOINT`, `VITE_APPWRITE_PROJECT_ID`, `VITE_APPWRITE_DATABASE_ID` (in Cloudflare Pages env, Production + Preview). Server: `APPWRITE_API_KEY` (local `.env.seed` + optionally a CI secret) — **Databases scope only**, never client-side. | Rotate API key after seeding if it was shared |
-| Build artifacts | `dist/` (Cloudflare Pages output); `node_modules/`; `appwrite.config.json` (committed) | — |
+**Key insight:** PocketBase's stated design goal is "backend in one file" — most of what a custom Node/Express API would hand-roll (auth, migrations, per-field validation errors, CORS, an admin UI) is already a first-class, documented feature of the binary. The Phase 1 risk is not under-building but over-building a layer PocketBase already provides.
 
 ## Common Pitfalls
 
-### Pitfall 1: SDK positional args (every old tutorial) vs current object args
-**What goes wrong:** Copy-pasted `account.createEmailPasswordSession(email, password)` still "works" (deprecated shim) but IDE shows deprecation, and `tablesDB.createRow(DB, 'children', id, data)` may throw or misbind in `appwrite@26`.
-**Why:** The object-args change landed in web SDK **v19** (2025-09); the entire pre-2025 corpus of blog posts and Stack Overflow uses positional.
-**How to avoid:** Always `{ databaseId, tableId, rowId, data }`. Lint against positional if a plugin exists; otherwise code-review each call site.
-**Warning signs:** Any SDK call with 2+ bare positional arguments.
+### Pitfall A: PocketBase JS SDK auto-cancels duplicate in-flight requests
 
-### Pitfall 2: Session silently not persisting (Safari / iOS)
-**What goes wrong:** Login works, reload → logged out. On Appwrite Cloud without a custom endpoint domain, the session cookie is set for `fra.cloud.appwrite.io` and is **cross-site** relative to the `*.pages.dev` app → Safari/Brave/iOS block it. The SDK then relies on a `cookieFallback` value in `localStorage`.
-**Why:** Third-party cookie blocking; devs test on Chrome desktop where it "works".
-**How to avoid (Phase 1):** Rely on the `localStorage` fallback (SDK does this automatically). Verify on a real iPhone Safari. Do **not** clear `localStorage` on load. Register the exact app origin as a Web platform.
-**Real fix (deferred):** put a custom domain on the Appwrite endpoint so the cookie is first-party. Note as a Phase 4 candidate alongside iOS storage eviction (PITFALLS 14).
-**Warning signs:** works in one browser not another; `getCurrentUser()` returns null after reload only on iOS.
+**What goes wrong:** The SDK auto-cancels a pending request when a new request to the same `{HTTP_METHOD} {path}` key is fired before the first resolves — throwing a `ClientResponseError` with `isAbort: true` on the cancelled one [CITED: pocketbase.io/docs (js-sdk request cancellation), cross-checked via GitHub discussion #6687]. If two TanStack Query hooks (or a hook plus a manual refetch) both call `listChildren()` near-simultaneously, one throws an abort error that, if not distinguished from a real failure, can surface as a spurious error toast.
+**Why it happens:** Default behavior, undocumented in most quick-start guides; only surfaces under concurrent calls, which single-developer manual testing rarely triggers.
+**How to avoid:** In the `api/` wrapper, catch `ClientResponseError` and check `.isAbort` — swallow/ignore aborted requests rather than propagating them as user-facing errors. Alternatively pass an explicit unique `requestKey` (or `null` to disable auto-cancel) per call site where concurrent identical calls are expected and desired.
+**Warning signs:** Intermittent "failed to load children" errors that correlate with fast re-renders or multiple mounted components calling the same list endpoint.
 
-### Pitfall 3: CORS blocks every call — missing Web platform
-**What goes wrong:** All SDK requests fail with a CORS error the moment the app runs from `localhost:5173` or `*.pages.dev`.
-**Why:** Appwrite rejects requests whose `Origin` is not a registered platform.
-**How to avoid:** In the Appwrite console → project → add **Web platform** for `localhost`, for the `*.pages.dev` preview domain, and for any custom domain. Do this before the first `npm run dev`.
-**Warning signs:** `Failed to fetch` / CORS in console with a 200-less network entry.
+### Pitfall B: Two distinct credentials get conflated — `_superusers` vs. the shared `users` account
 
-### Pitfall 4: Recovery email undeliverable / in spam
-**What goes wrong:** `createRecovery` returns 201 but the email never arrives (or lands in spam) — the household can't reset a forgotten password (ACCT-04).
-**Why:** Appwrite Cloud's **default shared SMTP sender** has mediocre deliverability and cannot be templated.
-**How to avoid (Phase 1):** Accept the default sender for MVP (D-08) but **test end-to-end**: trigger a reset to the real account address, confirm receipt, complete `updateRecovery`, log in on both phones. Document the result.
-**Deferred fallback:** configure a custom SMTP provider (Auth → SMTP) if the default proves unreliable (CONTEXT Deferred Ideas).
-**Warning signs:** no email within 2 minutes; email in spam; `updateRecovery` "invalid token" (expired — 1h limit).
+**What goes wrong:** D-08's manual password-reset path requires the VPS owner to log into the **PocketBase Admin UI as a superuser** (a separate `_superusers` collection record, created at first PocketBase run) and then edit the **`users` collection record** the two parents share. If the household's shared password and the superuser's own admin password are treated as "the same login," a developer can end up either using the parents' shared credential to try to access the Admin UI (which requires superuser, not `users`, auth) or documenting the reset procedure incorrectly.
+**Why it happens:** PocketBase's docs describe both collections in similar terms ("Auth collection") and a solo developer/VPS-owner naturally has access to both.
+**How to avoid:** Document explicitly, in the plan and in any runbook: two separate credentials exist — (1) the PocketBase superuser account (VPS owner only, Admin UI access, created via `pocketbase superuser create` or first-run setup), and (2) the shared `users` record (both parents, app login only, no Admin UI access). D-08's reset flow uses credential (1) to edit a record in credential (2)'s collection.
+**Warning signs:** Confusion during the "provision the shared account" task about which login to use where; a runbook that doesn't name which credential resets which.
 
-### Pitfall 5: Timestamps instead of date-only (PITFALLS 2 / D-11)
-**What goes wrong:** `children.birth_date` stored as `datetime` → "2018-06-14" becomes `2018-06-13T...` under a non-EU server/test TZ; Phase 2/3 date math then drifts at year boundaries.
-**How to avoid:** `string` column size 10; zod `ymd` schema; the TZ test (below). Establish the pattern now so Phase 2 `entries.start_date`/`end_date` inherit it.
-**Warning signs:** `type: "datetime"` in `appwrite.config.json`; `.toISOString()` anywhere in date code.
+### Pitfall C: `pb_data/` (SQLite + migrations ledger) lost on container recreate
 
-### Pitfall 6: Hard-coded 15 / 35 (PITFALLS 5 / D-14)
-**What goes wrong:** A `const PER_CHILD = 15` slips into a helper "just for now"; 2027 law change becomes an emergency deploy; or a single mutable limits row rewrites history.
-**How to avoid:** `year_configs` table, seeded, keyed by `year` with a unique index. No literal `15`/`35` in `src/`. Add a Vitest test that greps the source tree for `\b(15|35)\b` in limit context, or an ESLint `no-restricted-syntax` rule.
-**Warning signs:** any numeric quota literal; a `settings` singleton with a `limit` column.
+**What goes wrong:** PocketBase's applied-migrations state lives in `pb_data/data.db`'s internal `_migrations` table — the same database file that holds all actual application rows. If the Podman container is recreated without a persisted volume mounted at `/pb/pb_data`, every restart looks like a fresh instance: migrations reapply from scratch (harmless, they're idempotent creates) but **all data — the shared account, both parents, every child, every future sick-day entry — is gone.**
+**Why it happens:** Easy to get right in `podman run -v ...` the first time and then lose on a later `podman rm && podman run` (without re-adding the flag), an image rebuild that changes the container name, or a quadlet unit missing a `Volume=` line.
+**How to avoid:** Treat `/pb/pb_data` as the single most important path in the whole deployment; mount it as a named/host volume explicitly in whatever unit definition (quadlet, compose, bare `podman run`) is chosen, and verify with `podman inspect` that the mount survives a `podman restart` and a full `podman rm`+recreate.
+**Warning signs:** Admin UI shows an empty `users` collection after a routine container update; the seeded `parents`/`year_configs` rows are missing.
 
-### Pitfall 7: Duplicate children from a retried create (PITFALLS 11 / D-12)
-**What goes wrong:** Flaky network → user taps "Add" twice or the SDK retries → two identical child rows → Phase 3 counts double.
-**How to avoid:** `rowId = crypto.randomUUID()` generated **before** the call; treat a 409 as success (fetch and return the existing row).
-**Warning signs:** `ID.unique()` in `createChild`; no 409 handling.
+### Pitfall D: Relying on the default `authToken.duration` for "stay signed in"
 
-### Pitfall 8: Logout nukes the other device (PITFALLS 17 / D-09)
-**What goes wrong:** "Sign out" calls `deleteSessions()` → the other parent's phone is logged out too.
-**How to avoid:** `deleteSession({ sessionId: 'current' })`. "Sign out all devices" is explicitly deferred.
-
-### Pitfall 9: API key leaks into the client bundle (PITFALLS 18)
-**What goes wrong:** Putting `APPWRITE_API_KEY` in `.env.local` as `VITE_APPWRITE_API_KEY` → Vite inlines it into `dist/` → anyone can read/write all data.
-**How to avoid:** The key is used **only** by `scripts/seed.mjs` via a non-`VITE_` env var from a separate gitignored file. The client uses only endpoint + project ID (safe to ship). Consider deleting/rotating the key after seeding.
-
-### Pitfall 10: Vite 8 build fails on Cloudflare's default Node
-**What goes wrong:** Pages build image ships an older Node; Vite 8 needs `^20.19 || >=22.12`.
-**How to avoid:** Set `NODE_VERSION` env var (e.g. `22` or `24`) in Pages, or commit `.nvmrc`.
-**Warning signs:** build log "Vite requires Node.js version..." or a syntax error in a dependency.
-
-### Pitfall 11: `_redirects` in the repo root, not `public/`
-**What goes wrong:** Deep links (`/children`) 404 on refresh because the fallback file never reached `dist/`.
-**How to avoid:** Put `_redirects` in `public/` so Vite copies it to `dist/`. Content: `/*  /index.html  200`.
+**What goes wrong:** ACCT-02 requires the session to survive app restarts without re-login. If the migration in Pattern 4 above is skipped, PocketBase's shipped default token duration (candidate values seen in research: 7 days or 14 days — sources disagree, see Assumptions Log) may expire well within normal usage patterns for a household app opened a few times a week, silently degrading to "log in again" more often than the requirement intends.
+**Why it happens:** The default is reasonable for a typical web app session but was not designed for a "log in once per phone, forever" PWA-style shared account.
+**How to avoid:** Explicitly set `authToken.duration` via migration (Pattern 4) rather than leaving it at whatever ships. Combine with `pb.authStore.isValid` checks and, if desired later, a periodic `pb.collection('users').authRefresh()` call to extend the session further (documented as safe to call repeatedly).
+**Warning signs:** QA reports "I had to log in again" after a period of not opening the app shorter than expected.
 
 ## Code Examples
 
-(See Architecture Patterns above for `client.ts`, `auth.ts`, `children.ts`, `date.ts`, `map.ts`, `seed.mjs`, `appwrite.config.json`.)
+### PocketBase SDK: login, session check, logout
 
-### Auth gate in the router
-```tsx
-// src/App.tsx (sketch)
-// Source: TanStack Query + react-router standard pattern
-function RequireSession({ children }: { children: React.ReactNode }) {
-  const { data, isLoading } = useQuery({ queryKey: ['session'], queryFn: getCurrentUser });
-  if (isLoading) return <SplashScreen />;
-  if (!data) return <Navigate to="/login" replace />;
-  return <>{children}</>;
+```typescript
+// src/api/auth.ts
+// Source: pocketbase.io/docs/authentication/ — CITED
+import { pb } from './client';
+
+export async function login(email: string, password: string) {
+  await pb.collection('users').authWithPassword(email, password);
+  // pb.authStore is now populated and persisted (LocalAuthStore -> localStorage)
+}
+
+export function getSession() {
+  return pb.authStore.isValid ? pb.authStore.record : null;
+}
+
+export function logout() {
+  // No server-side logout endpoint exists — PocketBase is stateless.
+  // This clears only this device's local token; the token itself remains
+  // valid server-side until natural expiry (see Session Model finding).
+  pb.authStore.clear();
 }
 ```
 
-### Recovery reset route reads the email link params
-```tsx
-// src/routes/RecoveryReset.tsx
-// Appwrite emails: <url>?userId=...&secret=...&expire=...
-const [params] = useSearchParams();
-const userId = params.get('userId')!;
-const secret = params.get('secret')!;
-// on submit: completePasswordReset(userId, secret, newPassword) -> then navigate to /login
+### PocketBase serve command with restricted CORS origins
+
+```bash
+# Source: pocketbase.io GitHub discussions on --origins flag behavior — CITED
+# (quote the *.pages.dev wildcard and comma-separated multi-origin syntax)
+./pocketbase serve --http=0.0.0.0:8090 \
+  --origins="https://careshift.pages.dev,https://*.pages.dev"
 ```
 
-### Vitest config + the timezone test
-```ts
-// package.json scripts
-// "test":    "vitest run",
-// "test:tz": "cross-env TZ=America/Los_Angeles vitest run src/schemas src/api/dates.test.ts"
-```
-```ts
-// src/schemas/date.test.ts
-import { isValidYmd } from './date';
-import { todayYmd } from '../api/dates';
+### Seeding the two `parents` rows and the 2026 `year_configs` row
 
-test('rejects non-real dates regardless of TZ', () => {
-  expect(isValidYmd('2026-02-29')).toBe(false);  // 2026 not a leap year
-  expect(isValidYmd('2026-13-01')).toBe(false);
-  expect(isValidYmd('2026-01-01')).toBe(true);
-});
-test('todayYmd uses local calendar parts, never UTC slice', () => {
-  // under TZ=America/Los_Angeles at 2026-01-01 15:00 local, must be "2026-01-01" not "2026-01-02"
-  expect(todayYmd()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+```javascript
+// pb_migrations/1700000004_seed_year_config_2026.js
+// Source: pocketbase.io/docs/js-migrations/ (Record creation pattern) — CITED
+migrate((app) => {
+  const collection = app.findCollectionByNameOrId('year_configs');
+  const record = new Record(collection);
+  record.set('year', 2026);
+  record.set('per_child_limit', 15);
+  record.set('per_parent_cap', 35);
+  app.save(record);
+}, (app) => {
+  const collection = app.findCollectionByNameOrId('year_configs');
+  const record = app.findFirstRecordByFilter(collection, 'year = 2026');
+  if (record) app.delete(record);
 });
 ```
 
 ## State of the Art
 
 | Old Approach | Current Approach | When Changed | Impact |
-|--------------|------------------|--------------|--------|
-| `databases.createDocument(dbId, colId, ID.unique(), data)` (positional, Databases API) | `tablesDB.createRow({ databaseId, tableId, rowId, data })` (object args, TablesDB) | Web SDK v19 (2025-09) object args; TablesDB rename ~Appwrite 1.8 (2026) | All online tutorials are stale; use official docs / SDK types only |
-| `createEmailSession` | `createEmailPasswordSession` | Appwrite 14 (2024) | Older name gone |
-| `appwrite.json` + `appwrite deploy collection` | `appwrite.config.json` + `appwrite push tables` (multi-file via `includes`, CLI 20+) | CLI rewrite 2024–2025 | Use `appwrite init project` to generate the file rather than authoring by hand |
-| Supabase + custom Hono/SQLite API (this project's own STACK.md / ARCHITECTURE.md / CLAUDE.md) | Appwrite Cloud, no custom backend | Project decision D-01/D-02 (2026-08-27) | Ignore all Supabase/RLS/keep-alive-cron content in the research docs and CLAUDE.md stack table |
-| `moment.js` | `date-fns` 4 / native | long ago | Already in stack |
+|--------------|-------------------|---------------|--------|
+| Appwrite Cloud (Frankfurt), documentId-based custom IDs, Appwrite sessions API | Self-hosted PocketBase, 15-char id-based idempotency, stateless JWT sessions | 2026-08-28 (this phase's D-01) | Full rewrite of the auth/data-access layer described in the previous 01-RESEARCH.md; the frontend stack (React/Vite/TanStack Query/zod) is unaffected |
+| PocketBase pre-v0.23 global auth settings | PocketBase v0.23+ per-collection `authToken`/`passwordResetToken`/etc. durations, collection-scoped API rules | v0.23.0 (documented PocketBase major refactor) | Any PocketBase guide predating v0.23 that references global "Admin > Settings > Token options" for regular users is stale — durations are now configured per auth collection (as in Pattern 4 above) |
 
-**Deprecated / do not use:**
-- Positional SDK arguments (deprecated, will be removed).
-- `vite-plugin-pwa` in Phase 1 (correct tool, wrong phase — D-05).
-- TypeScript `7.0.2` as `latest` — usable but pin `5.9.x` until the lint/build plugin ecosystem confirms support.
-- `create-react-app` — unmaintained.
-
-## Project Constraints (from CLAUDE.md)
-
-CLAUDE.md's **"Technology Stack" / "TL;DR" tables are STALE** (they describe Supabase + a custom API + keep-alive cron). Per CONTEXT D-01/D-02 and PROJECT.md, trust Appwrite. The still-valid CLAUDE.md directives:
-
-- **GSD Workflow Enforcement:** no direct repo edits outside a GSD command (Edit/Write must come through a GSD workflow).
-- **Platform:** pure static SPA, **no SSR**; call backend over **absolute HTTPS URLs from env vars**; isolate browser-only APIs behind a **`platform/` module**.
-- **Data residency:** kids' data is GDPR Art. 9 — backend **EU-hosted (Appwrite Cloud Frankfurt)**.
-- **Data:** shared server-side data behind **one shared login**; single household, two parents; no multi-tenant auth.
-- **Legal numbers:** day limits + per-parent cap **configurable and stored per calendar year**; app gives no legal advice.
-- **Dates:** store dates **as dates, never timestamps**; derive quota counts on read.
-- **Frontend stack (still current):** React 19 + Vite + TanStack Query + zod + date-fns; TypeScript; Vitest + Testing Library + Playwright; ESLint 9 flat + Prettier; Tailwind optional.
-- **Capacitor-ready from day 1:** static `dist/`, absolute API URLs from `VITE_*` env, feature-detect `display-mode: standalone`, keep browser-only APIs in one wrapper module.
-- **What NOT to use:** Next/Remix/SSR, Redux/MobX, CRA, hand-written service worker, PouchDB/RxDB at MVP, moment.js, Ionic UI kit, Vercel Hobby, paid auth providers.
+**Deprecated/outdated:**
+- `podman generate systemd` — superseded by Podman Quadlets (systemd unit files under `.config/containers/systemd/`) as the recommended way to run Podman containers under systemd, per Podman 4.6+.
 
 ## Assumptions Log
 
 | # | Claim | Section | Risk if Wrong |
-|---|-------|---------|---------------|
-| A1 | `appwrite.config.json` key names (`tablesDB`, `tables`, `columns`, `rowSecurity`, `$permissions`, index `columns`) match what `appwrite init project` emits in CLI 27.x | Pattern 4 | Schema push fails; fix by running `appwrite init` + `appwrite pull` first and editing the generated file (low cost — the CLI is the source of truth) |
-| A2 | `account.updateRecovery` takes 3 params `{ userId, secret, password }` (no `passwordAgain`) in web SDK 26.x | auth.ts | Runtime "param not optional" error; add `passwordAgain`. Confirm against installed SDK types |
-| A3 | `TablesDB` list response field is `rows` (and `total`) in web SDK 26.x | children.ts | `.map` on undefined; use `.documents` if legacy. (Search-confirmed `rows`, MEDIUM) |
-| A4 | `crypto.randomUUID()` output (lowercase hex + hyphens, 36 chars) is accepted as an Appwrite custom `rowId` | ids.ts, D-12 | Create throws "invalid ID"; unlikely — matches documented rules (a-z 0-9 `-`, ≤36, no leading special) |
-| A5 | Appwrite Cloud default SMTP sender can deliver a recovery email to an arbitrary external address for a Free-tier project | Pitfall 4 | ACCT-04 not demonstrable; mitigation = custom SMTP (already a documented deferred fallback) |
-| A6 | Appwrite Cloud Free tier allows creating the project in the Frankfurt region (one source said region pick is a Pro feature; Frankfurt is also the default/only beta region) | setup | If Free is pinned to a default region, confirm that default is Frankfurt before proceeding — **blocker if not** |
-| A7 | Default Appwrite session length is ~1 year and configurable in Auth → Security (D-10 relies on this) | Pitfall 2 / D-10 | Sessions expire sooner than expected → parents re-login; adjust the console setting |
-| A8 | Cloudflare Pages treats a Vite build with no top-level `404.html` as an SPA and serves `index.html` for unknown paths (belt-and-braces `_redirects` still recommended) | deploy | Deep-link 404s; `_redirects` covers it |
-| A9 | TypeScript 5.9.x is the safer pin than 7.0.2 for the Vite 8 / ESLint 10 / Vitest 4 toolchain in 2026-08 | Standard Stack | Minor; 7.0.2 may be fine. Plan should try 5.9 first |
-| A10 | `react-router` v8 (`8.3.0`) declarative/`createBrowserRouter` API is stable for a 4-route SPA | Standard Stack | Fall back to `7.18.2` (`version-7` tag) |
-| A11 | `node-appwrite` v28 `TablesDB.createRow` uses the same object-arg shape as the web SDK | seed.mjs | Adjust to positional/`createDocument` if the Node SDK lags; low cost |
+|---|-------|---------|-----------------|
+| A1 | PocketBase's shipped default `authToken.duration` for a fresh `users` collection is either 7 days or 14 days (sources disagreed; not independently confirmed against the v0.40.x source or a live instance) | Session Model finding, Pitfall D | Low — mitigated by the explicit-set recommendation (Pattern 4) regardless of what the true default is; only matters if the migration step is skipped |
+| A2 | The exact Podman + Traefik routing convention (label-based via Podman socket vs. static/file-provider config, and whether via bare `podman run`, `podman-compose`, or a quadlet unit) | Podman/Traefik deployment finding, System Architecture Diagram | Medium — wrong assumption means writing deploy config that doesn't match how Foundry is already running, requiring rework at deploy time; mitigated by explicitly deferring to "match Foundry's existing pattern," confirmed on the VPS during the deploy task, not at planning time |
+| A3 | A client-generated 15-character lowercase-alphanumeric string will always be accepted by PocketBase as a valid `id` value (i.e., PocketBase does not additionally require a specific charset/casing beyond "15 characters string") | Pattern 2 (idempotent create) | Low-Medium — if PocketBase's `id` field validation is stricter than "any 15-char string" (e.g. requires PocketBase's own base62 alphabet), the create call would 400 on the charset rule rather than succeed; first execution task against a real PocketBase instance should smoke-test one `createChild` call before building the full retry-catch pattern on top of it |
+| A4 | PocketBase's create-endpoint duplicate-`id` error is specifically a `validation_not_unique`-shaped code nested under `data.id` (the exact code string was not directly quoted from a live error response in this research pass — only the general 400 response shape was confirmed) | Pattern 2 (idempotent create) | Low — the fallback behavior (any 400 with `data.id` present treated as duplicate) is intentionally coded broader than the exact code string, so this doesn't block the pattern, only its precision |
 
-**These assumptions should be confirmed during planning** — most are cheap to verify by running `appwrite init` and reading the installed SDK's TypeScript definitions (`node_modules/appwrite/types/`).
+**If this table is empty:** N/A — see entries above; all four are either operationally low-risk or explicitly mitigated by the recommended pattern's own design (fail open toward re-fetching rather than erroring).
 
 ## Open Questions
 
-1. **Frankfurt region on the Free tier (A6).**
-   - What we know: Appwrite Cloud began as Frankfurt-only; the Network GA added region choice, described in one source as a Pro capability.
-   - What's unclear: whether a new Free project can be explicitly placed in / defaults to Frankfurt.
-   - Recommendation: first plan task = create the project and verify the endpoint is `fra.cloud.appwrite.io`; if Free forces another region, this is a **blocker** to escalate (data residency is non-negotiable, D-20).
+1. **Exact PocketBase `authToken.duration` default for a fresh v0.40.x `users` collection**
+   - What we know: it's configurable per-collection, in seconds, with a documented minimum (~10s) and maximum (~3 years/31536000s for the admin/superuser case).
+   - What's unclear: the precise out-of-the-box default for a newly-created auth collection in the current version (conflicting 7-day/14-day claims across secondary sources; no primary-source numeric default was located).
+   - Recommendation: irrelevant to correctness if Pattern 4's migration is included (explicit is better than relying on the default either way) — but worth a 30-second confirmation (`app.save()` a fresh migration, then inspect the collection's `authToken.duration` in the Admin UI before overriding it) during the first execution task, purely for documentation accuracy.
 
-2. **Account provisioning method (D-07 says console).**
-   - What we know: D-07 mandates one-time console creation, no signup UI.
-   - What's unclear: whether the plan should also script it (`node-appwrite` `users.create`) for reproducibility against a fresh project.
-   - Recommendation: console for the real account; optionally add a commented `users.create` block in `seed.mjs` for disaster recovery, not run by default.
-
-3. **Does `appwrite push` also manage Auth security settings (session length, password policy) or only tables/functions/buckets/teams/topics?**
-   - What we know: `push` covers functions, tables, buckets, teams, topics — Auth settings not listed.
-   - Recommendation: treat Auth console settings as manual; document them in `docs/appwrite-console.md` as part of the phase deliverable.
-
-4. **Query cache persistence in Phase 1 — worth it now?**
-   - Recommendation: wire the thin version (it is ~15 lines and de-risks Phase 4), but acceptable to defer if the plan is tight. Not a blocker either way.
+2. **Whether Foundry VTT's existing Traefik routing uses label-based discovery (Podman socket exposed Docker-API-compatible) or static/file-provider config**
+   - What we know: both patterns are viable and documented for Podman+Traefik; Foundry is already running one of them successfully on this VPS.
+   - What's unclear: which one, without shell access to the VPS during this research pass.
+   - Recommendation: the deploy task (Task 2 per the halted 01-01-PLAN.md) should start by inspecting the existing Traefik config/Foundry container definition on the VPS and mirror it exactly, rather than the planner guessing a convention that then needs to be reconciled with what's already there.
 
 ## Environment Availability
 
 | Dependency | Required By | Available | Version | Fallback |
-|------------|------------|-----------|---------|----------|
-| Node.js | Vite 8 build/dev, seed script | ✓ | v24.13.0 (satisfies `^20.19 || >=22.12`) | — |
-| npm | package install | ✓ | 11.6.2 | — |
-| git | repo, Cloudflare push-to-deploy | ✓ | 2.34.1 | — |
-| `appwrite-cli` | `appwrite push tables` (schema) | ✗ (install `-D` or `npx`) | 27.2.1 | manual console table creation (violates D-03 — avoid) |
-| Appwrite Cloud account | backend (Auth + DB), Frankfurt project | ✗ (human must create) | — | none — **blocking prerequisite** |
-| Cloudflare account | Pages static hosting | ✗ (human must create) | — | any static host (Netlify) as fallback, but CLAUDE.md prefers Pages |
-| Real iPhone (Safari) | verify session persistence + recovery on iOS | ✗ (per STATE.md, secure before Phase 4) | — | test desktop Safari now; full iOS pass deferred to Phase 4 |
-| `wrangler` | optional Pages CLI deploy/preview | ✗ | — | GitHub → Pages push-to-deploy (no CLI needed) |
+|------------|--------------|-----------|---------|----------|
+| Node.js | Frontend build/dev | ✓ | v24.13.0 | — |
+| npm | Package install | ✓ | 11.6.2 | — |
+| Podman | Local container testing before VPS deploy | ✓ | 3.4.4 (local dev machine; VPS version not verified in this pass) | Docker (also available locally) if Podman parity testing proves inconvenient |
+| Docker | Alternative local container tooling | ✓ | 29.6.2 | — |
+| PocketBase binary | Local dev server (optional — can point the SPA at a temporary local PocketBase instead of the VPS during development) | ✗ (not installed) | — | Download the release zip per the Dockerfile pattern, or develop against the deployed VPS instance directly over HTTPS |
+| Wrangler CLI (Cloudflare) | Optional CLI-driven Pages deploys | ✗ (not installed) | — | Cloudflare Pages git-integration push-to-deploy (connect the GitHub repo in the dashboard) — no CLI required, matches STACK.md's documented fallback |
 
-**Missing dependencies with no fallback (blocking — must be resolved in an early plan task or as a human checkpoint):**
-- Appwrite Cloud account + a Frankfurt-region project (Auth + Databases enabled).
-- A server **API key** (Databases scope) for the seed script.
-- Cloudflare account with the repo connected as a Pages project + `VITE_APPWRITE_*` env vars set (Production + Preview) + `NODE_VERSION`.
-- The shared email/password account created once in the Appwrite console, with a strong password (see Security Domain).
-
-**Missing dependencies with fallback:**
-- `appwrite-cli`, `wrangler` — install on demand / use push-to-deploy.
+**Missing dependencies with no fallback:** none.
+**Missing dependencies with fallback:** PocketBase binary (use git-hosted VPS instance or download on demand), Wrangler CLI (use Cloudflare's dashboard git integration instead).
 
 ## Security Domain
-
-`security_enforcement: true`, ASVS L1, block-on: high.
 
 ### Applicable ASVS Categories
 
 | ASVS Category | Applies | Standard Control |
-|---------------|---------|-----------------|
-| V2 Authentication | yes | Appwrite Account API (Argon2 hashing, built-in login rate-limit ~10/60min per email+URL). Enable **password dictionary** (top-10k) and **min length ≥ 12** in Auth → Security. The shared password must be strong (it guards GDPR Art. 9 data) and shared out-of-band. |
-| V3 Session Management | yes | Appwrite sessions; **concurrent, individually revocable** (D-09). Set session length deliberately in the console (D-10). Logout = `deleteSession('current')`. Session token lives in a cross-site cookie or `localStorage` fallback — **XSS is the main theft vector**, so V5/dependency-minimalism matters. "Sign out all devices" deferred (documented). |
-| V4 Access Control | yes | Table-level permissions grant `Role.users()` only; `anon`/guest role gets nothing; row security OFF (single account). The public bundle ships only endpoint + project ID — neither grants data access without a session. Server API key is Databases-scoped, non-`VITE_`, gitignored, rotate after seed. |
-| V5 Input Validation | yes | zod on every form field: child `name` `.trim().min(1).max(100)`; `birth_date` via `ymd` schema (regex + real-calendar-date). Appwrite column `size`/`required` as a second layer. Recovery route: treat `userId`/`secret` from the URL as untrusted, pass straight to `updateRecovery` (Appwrite validates), never `eval`/render them. |
-| V6 Cryptography | yes (delegated) | None hand-rolled. TLS to `fra.cloud.appwrite.io`. `crypto.randomUUID()` for IDs (not security-sensitive but uses the platform CSPRNG). Password hashing is Appwrite's (Argon2). |
-| V7 Error Handling / Logging | partial | No error-tracking service that captures request bodies (PITFALLS 18 / D-20). Do not `console.log` full row data or the session object in production. |
-| V9 Communications | yes | HTTPS everywhere (Pages + Appwrite are HTTPS-only). Consider a `public/_headers` file on Pages: `Strict-Transport-Security`, a minimal `Content-Security-Policy` (`default-src 'self'`; `connect-src 'self' https://fra.cloud.appwrite.io`), `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`. |
-| V5.3 Output Encoding | yes | React escapes by default. **No `dangerouslySetInnerHTML`.** Child names are user input rendered as text only. |
-| V8 Data Protection | yes | Data minimization: store only `name`, optional `birth_date`, `archived_at` for children; `display_name` for parents. EU region. No third-party fonts/analytics/CDN for data. |
+|-----------------|---------|---------------------|
+| V2 Authentication | yes | PocketBase's built-in `authWithPassword` on the `users` auth collection; password hashing/storage handled entirely server-side by PocketBase (bcrypt-class, not app code) |
+| V3 Session Management | yes | JWT-based, stateless by design; explicit `authToken.duration` (Pattern 4); no server-side session table exists to harden further within Phase 1's scope — documented limitation (Pitfall D / D-09), not a gap to "fix" |
+| V4 Access Control | yes | Collection API rules (`@request.auth.id != ""`) enforced server-side per PocketBase request — the client never enforces authorization, only reflects it |
+| V5 Input Validation | yes | zod schemas (shared client validation + PocketBase's own field-type/required validation server-side) for the date-string format (D-11) and child name/length |
+| V6 Cryptography | no (delegated) | PocketBase manages its own token signing secret and password hashing internally; no app-level crypto code to write |
 
-### Known Threat Patterns for this stack
+### Known Threat Patterns for PocketBase self-hosted deployments
 
 | Pattern | STRIDE | Standard Mitigation |
-|---------|--------|---------------------|
-| XSS steals the `localStorage` session token | Spoofing / Elevation | Minimal dependency list (PITFALLS 18); no `dangerouslySetInnerHTML`; CSP header; React default escaping; audit every new dep |
-| Credential stuffing / brute force on the one shared account | Spoofing | Appwrite built-in login rate-limit (~10/60min); strong shared password; password dictionary check; monitor `listSessions()` |
-| API key committed to git or inlined via `VITE_` prefix | Information Disclosure / Elevation | Separate `.env.seed` (gitignored), non-`VITE_` name, `.gitignore` check in CI, rotate key post-seed |
-| Recovery link intercepted / replayed | Spoofing | Appwrite token 1-hour expiry, single-use; HTTPS redirect URL; recovery URL host must be a registered platform |
-| CORS misconfig → open API from any origin, or blocked legit app | Tampering / DoS | Register exactly the needed Web platforms (`localhost`, `*.pages.dev`, custom domain) — no wildcards beyond the Pages preview pattern |
-| Cross-year / off-by-one date via timestamp storage feeding Phase 2/3 | Tampering (data integrity) | `string` date columns + `isValidYmd` + `TZ=America/Los_Angeles` test (PITFALLS 2) |
-| Sick-day data egress to a non-EU third party | Information Disclosure | Appwrite Frankfurt only; self-host fonts; no analytics/Sentry; Cloudflare serves only the no-PII static bundle (document this in the GDPR checklist) |
-| Retried create → duplicate row → later quota inflation | Tampering | Client UUID `rowId` + 409-as-success (D-12) |
-| Logout logs out the co-parent | Denial of Service (usability) | `deleteSession('current')`, never `deleteSessions()` |
-
-### GDPR Art. 9 / EU-residency checklist for Phase 1 (D-20)
-
-- [ ] Appwrite project region = Frankfurt; endpoint `https://fra.cloud.appwrite.io/v1` (verify, A6).
-- [ ] No analytics library, no `gtag`, no Plausible/PostHog, no Sentry/error-tracking.
-- [ ] Fonts: system font stack **or** self-hosted `woff2` in `public/fonts/` — no `fonts.googleapis.com` `<link>`.
-- [ ] Dependency list stays minimal; every add is justified against PITFALLS 18.
-- [ ] `connect-src` CSP limited to `'self'` + the Appwrite endpoint.
-- [ ] Sick-day/child data never sent to Cloudflare (only static assets are hosted there; API calls go browser → Appwrite directly).
-- [ ] Server API key: gitignored, non-`VITE_`, Databases scope only, rotate after seeding.
-- [ ] Every table query is written account-scoped in intent (single account today, but no "read all" without a session).
-- [ ] A short privacy note in the app/README even though it is a private household app.
-
-## Phase Requirements
-
-| ID | Description | Research Support |
-|----|-------------|------------------|
-| ACCT-01 | Two parents sign in to one shared account with email + password | One account provisioned in console (D-07); `account.createEmailPasswordSession({email,password})`; concurrent sessions native (default 10/user) — signing in on phone B does not touch phone A |
-| ACCT-02 | Session persists across app restarts on each device | SDK persists session (cross-site cookie → `localStorage` `cookieFallback`); `getCurrentUser()` = `account.get()` on load; set session length in Auth → Security (D-10). iOS eviction risk noted → Phase 4 |
-| ACCT-03 | Both devices see the same data; a change on one appears on the other after sync | Single Appwrite database; `children` table read by both; TanStack Query refetch on focus/mount surfaces the other device's writes |
-| ACCT-04 | One recovery email resets a lost password | Account login email = recovery email (D-08); `createRecovery({email, url})` → email → `/reset` route → `updateRecovery({userId, secret, password})`; **test deliverability** (Pitfall 4); custom SMTP deferred fallback |
-| ACCT-05 | Sign out from any screen | `logout()` = `account.deleteSession({sessionId:'current'})` wired to a control in the app shell/header; ends only this device (D-09); invalidate the `['session']` query |
-| CHILD-01 | Add a child with a name | `createChild` → `tablesDB.createRow` with client UUID `rowId`; `name` zod `.trim().min(1).max(100)` |
-| CHILD-02 | Optionally record a birthdate | `birth_date` nullable `string(10)`; `ymd` zod schema; inert in v1 (D-18) |
-| CHILD-03 | Edit a child's name and birthdate | `updateChild` → `tablesDB.updateRow`; rename reflected by ID reference (D-19); birthdate add/change/clear (set `null`) |
-| CHILD-04 | Remove a child, past entries remain | Soft delete: `archiveChild` sets `archived_at = todayYmd()` (D-16); row persists; no delete permission on the table |
-| CHILD-05 | See the list of children | `listChildren` → `listRows` with `Query.orderAsc('name')`, `Query.limit(200)`; active list filters `archived_at == null`; separate "Archived" section with restore (D-17) |
-
-## Validation Architecture
-
-Skipped — `workflow.nyquist_validation` is `false` in `.planning/config.json`. (Testing guidance is still included: Vitest for `isValidYmd`/`todayYmd` under default and `TZ=America/Los_Angeles`, plus `src/api/map.ts` mappers; component tests for the login form and children list with the `appwrite` module mocked.)
+|---------|--------|-----------------------|
+| Superuser Admin UI exposed on the public internet without additional protection | Elevation of Privilege | Traefik can restrict the Admin UI path/subdomain (e.g. IP allowlist or separate non-public route) — recommend as a deploy-time hardening step, though not explicitly required by CONTEXT.md's Phase 1 scope; flag for the plan to at least consider |
+| Overly-permissive collection rules (e.g. leaving a rule `null`→superuser-only when it should be `@request.auth.id != ""`, or vice versa leaving it `""`→public) | Tampering / Information Disclosure | Every migration in Pattern 3 must explicitly set List/View/Create/Update rules — never leave a rule unset and assume the default; `deleteRule: null` is intentional for Phase 1 (no hard delete per D-16) |
+| CORS misconfigured as the sole access boundary | Spoofing | CORS (`--origins`) only affects browser-enforced cross-origin reads of responses; it is not a substitute for the collection rules above — a request from curl/Postman ignores CORS entirely |
+| Health data (children's names/birthdates, later sick-day entries) transiting a non-EU or third-party-observed path | Information Disclosure | Confirmed by D-01/D-20: self-hosted on the user's own EU VPS, no third-party company in the data path; Traefik terminates TLS on the VPS itself — no CDN/proxy service sees plaintext beyond the user's own infrastructure |
 
 ## Sources
 
-### Primary (verified this session)
-- npm registry via `npm view <pkg> version` / `dist-tags` / `engines` — 2026-08-27 — all version numbers, Node engine for Vite 8
-- `gsd-tools query package-legitimacy check --ecosystem npm` — 2026-08-27 — verdicts in the audit table
-- Local toolchain probe (`node`, `npm`, `git` versions; `appwrite`/`wrangler` absent)
+### Primary (HIGH confidence)
+- `npm view <pkg> version` (live registry queries, 2026-08-28) — all package version numbers in Standard Stack and Package Legitimacy Audit
+- `gsd-tools query package-legitimacy check --ecosystem npm ...` (this session) — download counts, publish dates, repo URLs, deprecation flags for all 9 audited packages
 
-### Secondary (official docs, fetched this session — MEDIUM)
-- https://appwrite.io/docs/references/cloud/client-web/account — `createEmailPasswordSession`, `get`, `deleteSession('current')`, `deleteSessions`, `listSessions`, `createRecovery`, `updateRecovery` signatures, rate limits, session limit (10/user)
-- https://appwrite.io/docs/references/cloud/client-web/tablesDB — `createRow`/`getRow`/`listRows`/`updateRow`/`deleteRow` object-arg signatures, custom `rowId` rules, `$id`/`$createdAt`/`$updatedAt`
-- https://appwrite.io/docs/products/databases/quick-start — web SDK imports (`Client`, `ID`, `TablesDB`), custom vs `ID.unique()`
-- https://appwrite.io/docs/tooling/command-line/tables — `appwrite.config.json` structure, `appwrite push tables`, in-place column updates, `previousKey` rename
-- https://appwrite.io/docs/tooling/command-line/commands — `push`/`pull` resource list (no data command), `init`, `--force`/`--all`
-- https://appwrite.io/docs/products/databases/permissions — table-level vs row-level permissions, grant model, `Role.users()`
-- https://appwrite.io/docs/products/auth/security — session limit (default 10, max 100), password dictionary/history/personal-data
-- https://appwrite.io/changelog/entry/2025-09-02 — JS SDKs moved to object arguments (web v19, node v18)
-- https://appwrite.io/changelog/entry/2025-04-16 + https://appwrite.io/docs/products/network/endpoints — Frankfurt region `fra.cloud.appwrite.io`, region immutable after creation
-- https://developers.cloudflare.com/workers/static-assets/routing/single-page-application/ + community threads — Pages SPA fallback, `_redirects` must be in build output
-- Appwrite forum threads on `cookieFallback` / `localStorage` session and the "custom domain" warning — MEDIUM
+### Secondary (MEDIUM confidence — official PocketBase docs, fetched this session)
+- https://pocketbase.io/docs/api-records/ — client-supplied `id` field ("15 characters string"), 400 validation error shape
+- https://pocketbase.io/docs/authentication/ — statelessness, no logout endpoint, `pb.authStore.clear()`, token invalidation via password change only
+- https://pocketbase.io/docs/api-rules-and-filters/ — `@request.auth.id != ""` rule syntax, null vs. `""` rule semantics
+- https://pocketbase.io/docs/js-migrations/ — migration file structure, `migrate()`/record creation examples, `--automigrate`, file naming
+- https://pocketbase.io/docs/going-to-production/ — official Dockerfile example (`ARG PB_VERSION=0.40.1`), `pb_data` volume, backup-by-copy, systemd/reverse-proxy examples
+- https://pocketbase.io/docs/collections/ — auth collection token-duration configurability (exact default not found in this page)
 
-### Tertiary (LOW — corroboration only)
-- Various 2026 blog posts on Cloudflare Pages + Vite; Appwrite CLI migration posts
-- Project docs `.planning/research/{STACK,ARCHITECTURE,PITFALLS}.md` — frontend stack + pitfalls HIGH; all Supabase/custom-API content explicitly superseded by D-01/D-02
+### Tertiary (LOW confidence — WebSearch synthesis, not independently re-confirmed against primary source)
+- Default `authToken.duration` numeric value (conflicting 7d/14d claims) — see Assumptions Log A1
+- GitHub Discussions (#3173, #2518, #3777, #6687, #6310) on PocketBase record IDs and SDK request-cancellation behavior — corroborate but are community discussion, not docs
+- Podman + Traefik routing convention articles (oneuptime.com, blog.hofstede.it, blog.cthudson.com, community.traefik.io threads) — general pattern confirmation only; the specific convention already in use on this user's VPS is unconfirmed (see Open Question 2 / Assumption A2)
+- PocketBase Docker/Podman resource-footprint figures (image size ~14-28MB; anecdotal memory concerns in older versions tied to logging) — single-source anecdotes, not benchmarked in this session
 
 ## Metadata
 
 **Confidence breakdown:**
-- Standard stack (versions, package identity): HIGH — every version run against npm this session; identities cross-checked with official repos
-- Appwrite API surface (method names, arg shapes, TablesDB rename, object args): MEDIUM — from official docs this session, not executed end-to-end; SDK `.d.ts` inspection during planning will confirm A1–A4, A11
-- Session persistence behaviour on iOS: MEDIUM — consistent across official docs + multiple forum threads; needs real-device confirmation (Phase 4)
-- Recovery email deliverability: LOW-MEDIUM — mechanism documented; Cloud default-sender reliability is the open risk (A5)
-- Frankfurt-on-Free-tier: LOW — conflicting signals (A6); first plan task must verify
-- Cloudflare Pages deploy + SPA fallback: MEDIUM — well-documented pattern
-- Pitfalls: HIGH — derived from the project's own PITFALLS.md plus this session's SDK findings
+- Standard stack (frontend): HIGH — every version live-verified against npm registry today
+- Standard stack (PocketBase server binary version): MEDIUM — cited from official docs' own example plus one independent WebSearch cross-check, not `npm view`-style tool-verified (it's a Go binary, not an npm package)
+- D-12 (record ID / idempotency) resolution: MEDIUM-HIGH — the core mechanism (`id` as client-suppliable 15-char field, duplicate→400) is directly quoted from official docs; the exact error-code string and full character-set constraint are inferred/broadened, not directly quoted (see A3, A4)
+- D-09/D-10 (session model) resolution: HIGH for the architectural facts (stateless, no per-device revocation possible, no logout endpoint) — directly quoted from official docs; MEDIUM-LOW for the specific default duration value (see A1)
+- CORS resolution: MEDIUM-HIGH — `--origins` flag and wildcard support corroborated across the JSVM interface docs and multiple community sources; exact multi-origin+wildcard combined syntax not tested against a live instance this session
+- Migrations resolution: HIGH — directly quoted code examples from official docs
+- Podman/Traefik deployment: LOW-MEDIUM — general patterns are well-documented, but the one fact that matters most (what Foundry already does on this specific VPS) is explicitly unconfirmed and flagged (A2)
+- Pitfalls: MEDIUM — auto-cancellation and pb_data-volume-loss pitfalls are grounded in official/primary sources; the two "conflated credentials" and "default token duration" pitfalls are original synthesis from the other verified facts, not independently sourced pitfall write-ups
 
-**Research date:** 2026-08-27
-**Valid until:** ~2026-09-26 for the stack table (Appwrite and Vite/TanStack ship frequently — re-run `npm view` at plan time); Appwrite API-shape findings stable for the 26.x / 1.8 line.
+**Research date:** 2026-08-28
+**Valid until:** ~30 days for the frontend stack (stable ecosystem); ~14 days for PocketBase-specific version/behavior claims given its frequent point-release cadence — re-verify the server binary version and any token-duration default before Phase 1 execution if more than two weeks have elapsed.
