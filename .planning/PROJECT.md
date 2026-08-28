@@ -106,6 +106,7 @@ entitlement and can decide which parent claims a given sick day.
 | Warn but don't block on over-limit entries | Backfill and legal edge cases need to be recordable | — Pending |
 | Sick day entered as a date range (episode) | Matches real illness; days derived from the range | — Pending |
 | Shared account has one recovery email | Only viable reset path for a no-personal-identity shared login | — Pending |
+| Phase 1 dev proceeds local-first against a local PocketBase instance; VPS deploy (Traefik/Podman/DNS) and Cloudflare Pages publish deferred to a follow-up plan | Hetzner VPS DNS record, non-interactive SSH, and Cloudflare Pages project were not set up yet at Phase 1 kickoff, and blocked all coding work behind infra provisioning. PocketBase's single-binary nature makes local dev fully viable for schema/auth/UI work; the real Traefik/Podman/public-HTTPS/cross-device proof is real work that still must happen before Phase 1 can be verified done, since the ROADMAP goal requires two real phones over the public internet. | Decided |
 
 ## Evolution
 
