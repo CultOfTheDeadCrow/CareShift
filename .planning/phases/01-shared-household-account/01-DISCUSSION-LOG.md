@@ -197,4 +197,58 @@
 - Rename parent display names in-app — could ride with the Phase 3 Settings screen.
 - Age-12 eligibility (per-sick-date check, "eligible through <date>", end-of-eligibility notice) — v2, AGE-01..03.
 - Read-only display of current limits before Phase 3 — considered and dropped from Phase 1 scope.
-- Custom SMTP provider for recovery emails — only if the Appwrite Cloud default sender proves unreliable.
+- Custom SMTP provider for recovery emails — only if the Appwrite Cloud default sender proves unreliable. (Moot — see 2026-08-28 update below.)
+
+---
+
+**Date:** 2026-08-28
+**Phase:** 1-Shared Household Account
+**Areas discussed:** Backend platform re-decision (Appwrite Cloud rejected), self-hosted deployment specifics
+
+---
+
+## Backend platform re-decision
+
+### Reconsider the backend after execution halted at Task 1
+
+At the Phase 01 Task 1 checkpoint (confirm the EU data-residency one-way door), the user
+asked whether Appwrite is a US company. Appwrite Inc. is US-incorporated (Delaware) — while
+Appwrite Cloud can pin project *data* to Frankfurt, the company itself remains subject to
+the US CLOUD Act, the same structural caveat as Supabase/AWS/GCP. The user chose
+`halt-and-escalate` (see `01-01-SUMMARY.md`) rather than proceed.
+
+| Option | Description | Selected |
+|--------|-------------|----------|
+| Proceed with Appwrite Cloud, Frankfurt | Data physically EU-hosted; company is US-incorporated (CLOUD Act exposure, same as most BaaS/cloud vendors). | |
+| Self-host on EU-owned infrastructure | No third-party company in the data path at all. | ✓ |
+
+**User's choice:** Self-host on EU-owned infrastructure — specifically, the user's existing
+Hetzner VPS.
+
+### Which self-hosted backend, given VPS constraints
+
+The user's Hetzner VPS is the smallest available tier and already runs Foundry VTT.
+
+| Option | Description | Selected |
+|--------|-------------|----------|
+| Self-hosted Appwrite | Full Appwrite feature set, but a multi-container Docker stack (API + MariaDB + Redis + storage/functions, 2+ CPU / 4GB+ RAM recommended) — risks resource contention alongside Foundry on the smallest tier. | |
+| PocketBase | Single Go binary, embedded SQLite, minimal idle footprint (tens of MB). Auth + REST/realtime data API + file storage + admin UI built in. Smaller ecosystem, SQLite instead of Postgres. | ✓ |
+
+**User's choice:** PocketBase.
+
+### Deployment specifics on the shared VPS
+
+| Question | Answer |
+|----------|--------|
+| Password-recovery email (no default sender on self-hosted, unlike Appwrite Cloud) | Skip for v1 — no SMTP configured; lost passwords are reset manually via the PocketBase Admin UI (VPS owner has superuser access). |
+| Domain + reverse proxy | Domain and reverse proxy already exist on the VPS (used for Foundry). |
+| Reverse proxy software | Traefik. |
+| Foundry's current deployment method | Podman — PocketBase will follow the same container engine for operational consistency. |
+
+**Notes:** This session's `/gsd-discuss-phase 01` re-run updated `01-CONTEXT.md` in place
+to replace every Appwrite-specific mechanic (D-01 through D-20) with PocketBase equivalents,
+added D-21 (Podman + Traefik deployment), and flagged four PocketBase-specific technical
+questions (record-ID/idempotency strategy, auth-token session model, CORS, migrations
+mechanics) as "Research Needed" rather than asserting unverified specifics. Plans `01-01`
+and `01-02` (built entirely around Appwrite) need to be replanned against the updated
+context — see confirm_creation next-steps.
