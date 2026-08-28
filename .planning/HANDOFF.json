@@ -1,0 +1,42 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-08-28T10:14:32.745Z",
+  "phase": "01",
+  "phase_name": "Shared Household Account",
+  "phase_dir": ".planning/phases/01-shared-household-account",
+  "plan": 1,
+  "task": 1,
+  "total_tasks": 4,
+  "status": "paused",
+  "completed_tasks": [],
+  "remaining_tasks": [
+    {"id": 1, "name": "Confirm the EU data-residency one-way door (checkpoint:decision, blocking-human)", "status": "awaiting_decision"},
+    {"id": 2, "name": "Provision Appwrite Cloud project + shared account + Cloudflare Pages (checkpoint:human-action, blocking-human)", "status": "not_started"},
+    {"id": 3, "name": "Confirm the seven package-legitimacy flags before npm install (checkpoint:human-verify, blocking-human)", "status": "not_started"},
+    {"id": 4, "name": "Scaffold the repo, wire the env seam, prove the endpoint is in Frankfurt (auto)", "status": "not_started"}
+  ],
+  "blockers": [
+    {"description": "Task 1 needs a human decision on an irreversible choice: Appwrite Cloud region (frankfurt vs halt-and-escalate). Region is fixed at project creation.", "type": "human_action", "workaround": "none — must be decided by the user"}
+  ],
+  "async_jobs": [],
+  "human_actions_pending": [
+    {"action": "Decide Task 1: reply 'frankfurt' (proceed per D-01/D-20) or 'halt-and-escalate' (stop, reopen backend choice)", "context": "GDPR Art. 9 child health data must be EU-hosted; region is immutable after creation", "blocking": true},
+    {"action": "Task 2 (after Task 1): create Appwrite Cloud account + project in Frankfurt region, shared household user, Auth security policy, Web platform allow-list (localhost + *.pages.dev), Databases-scoped API key; create a PRIVATE git remote; create Cloudflare Pages project bound to the repo with build vars for Production AND Preview. Then paste back 6 values: API endpoint, project id, database id, API key, account email, *.pages.dev hostname.", "context": "All browser-console-only steps; no CLI equivalent. See Task 2 instructions in 01-01-PLAN.md.", "blocking": true},
+    {"action": "Task 3 (after Task 2): approve or reject the batch of seven 'SUS (too-new)' npm packages (node-appwrite, appwrite-cli, vite, @tanstack/react-query, vitest, @vitejs/plugin-react, jsdom) before the first npm install", "context": "Package Legitimacy Audit found no [SLOP]; the seven are frequent-release / days-old false positives", "blocking": true}
+  ],
+  "decisions": [
+    {"decision": "Worktree isolation disabled for this phase run; executors run sequentially on main", "rationale": "Repo has no origin/HEAD, so the worktree fork base is indeterminate (#683 base-check auto-degrade). ISOLATION forced to none and persisted via `dispatch-isolation --force-isolation none`.", "phase": "01"},
+    {"decision": "Commits go directly to main", "rationale": "branching_strategy is 'none' in .planning/config.json and all project history is on main", "phase": "01"}
+  ],
+  "uncommitted_files": [
+    ".planning/STATE.md (orchestrator: state.begin-phase set status=executing)",
+    ".planning/config.json (orchestrator: cleared stale workflow._auto_chain_active, persisted isolation sentinel)",
+    ".planning/phases/01-shared-household-account/01-01-PLAN.md (untracked — plan, not yet committed)",
+    ".planning/phases/01-shared-household-account/01-02-PLAN.md (untracked — plan, not yet committed)",
+    ".planning/phases/01-shared-household-account/01-PATTERNS.md (untracked)",
+    ".planning/phases/01-shared-household-account/COVERAGE.md (untracked)",
+    ".planning/phases/01-shared-household-account/SKELETON.md (untracked)"
+  ],
+  "next_action": "Run /gsd-resume-work (or /gsd-execute-phase 01). It resumes at plan 01-01 Task 1. Answer the data-residency decision checkpoint: 'frankfurt' or 'halt-and-escalate'. The executor made NO file or git changes — nothing to reconcile.",
+  "context_notes": "Fresh /gsd-execute-phase 01 run. Wave 1 = plan 01-01 (4 tasks, first 3 are blocking-human checkpoints), Wave 2 = plan 01-02. A gsd-executor subagent ran, did required reading only, and returned at the Task 1 decision checkpoint with zero side effects. No SUMMARY.md exists. Phase is genuinely at the very start of execution. When resuming, each blocking-human checkpoint spawns a FRESH continuation executor (not a resume) carrying the user's response — do not auto-answer any blocking-human gate."
+}
