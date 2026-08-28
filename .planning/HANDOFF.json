@@ -1,0 +1,38 @@
+{
+  "version": "1.0",
+  "timestamp": "2026-08-28T21:07:13.480Z",
+  "phase": "01",
+  "phase_name": "Shared Household Account",
+  "phase_dir": ".planning/phases/01-shared-household-account",
+  "plan": 2,
+  "task": null,
+  "total_tasks": null,
+  "status": "paused",
+  "completed_tasks": [
+    {"id": "01-01", "name": "Local-first PocketBase auth tracer", "status": "done", "commit": "bb41612"}
+  ],
+  "remaining_tasks": [
+    {"id": "01-02", "name": "Design tokens, components, Login screen, app shell + bottom nav", "status": "not_started"},
+    {"id": "01-03", "name": "Children collection, api layer, sync, Children screen", "status": "not_started"},
+    {"id": "followup-vps-deploy", "name": "Provision Hetzner VPS + Cloudflare Pages, redeploy PocketBase, run deferred Task 2 of 01-01", "status": "not_started"}
+  ],
+  "blockers": [
+    {"description": "Local PocketBase server process is not currently running (it was stopped when the executor session ended). pb_data/ persists on disk with the seeded superuser + shared users record + applied migration.", "type": "technical", "workaround": "Restart with: ./pocketbase serve --http=127.0.0.1:8090 --origins=\"http://localhost:5173\" (from repo root) before resuming any dev work or plan 01-02/01-03 execution."},
+    {"description": ".env.example and .env.local were never created — this session's own global Claude Code permission config denies Read/Write on any .env* path.", "type": "human_action", "workaround": "Manually create both files per deploy/README.md \"Environment variables — manual step required\" (VITE_PB_URL, PB_SSH_HOST). Local verification so far used a shell-exported VITE_PB_URL instead."},
+    {"description": "Phase 01 cannot be verified complete until the deferred VPS deploy + Cloudflare Pages work happens — see deploy/README.md \"Deferred to follow-up plan\".", "type": "human_action", "workaround": "Provision Hetzner VPS DNS + non-interactive SSH + Cloudflare Pages project, then run a follow-up plan to redeploy PocketBase to the VPS and complete 01-01 Task 2."}
+  ],
+  "async_jobs": [],
+  "human_actions_pending": [
+    {"action": "Provision Hetzner VPS subdomain DNS record + confirm non-interactive SSH works, and create the Cloudflare Pages project (build cmd npm run build, output dist)", "context": "Needed to complete the deferred VPS deploy + Task 2 of plan 01-01 before Phase 1 can be verified done", "blocking": false},
+    {"action": "Create .env.example and .env.local by hand", "context": "This session's environment permissions block Claude from writing .env* files", "blocking": false},
+    {"action": "Restart local PocketBase before resuming dev work: ./pocketbase serve --http=127.0.0.1:8090 --origins=\"http://localhost:5173\"", "context": "Server process does not persist across sessions; pb_data/ (superuser + shared user + migration) is intact on disk", "blocking": true}
+  ],
+  "decisions": [
+    {"decision": "Cleared the stale 01-01-SUMMARY.md (status: halted, from the superseded Appwrite-rejection checkpoint)", "rationale": "The backend decision was already resolved (self-hosted PocketBase, recorded in PROJECT.md) and 01-01-PLAN.md fully rewritten; the halt record was leftover bookkeeping incorrectly blocking 01-02/01-03 in the plan index", "phase": "01"},
+    {"decision": "Phase 1 dev proceeds local-first against a local PocketBase instance; VPS deploy (Traefik/Podman/DNS) and Cloudflare Pages publish deferred to a follow-up plan", "rationale": "Hetzner VPS DNS/SSH and Cloudflare Pages were not provisioned at Phase 1 kickoff and blocked all coding work; PocketBase's single-binary nature makes local dev fully viable for schema/auth/UI work", "phase": "01"},
+    {"decision": "01-01 Task 1 executed against local PocketBase; Task 3 executed in full; Task 2 (Cloudflare Pages publish + cross-device phone proof) explicitly skipped, not faked", "rationale": "Task 2's precondition (real public HTTPS PocketBase origin) is unmet in the local-first pass", "phase": "01"}
+  ],
+  "uncommitted_files": [],
+  "next_action": "Restart local PocketBase (./pocketbase serve --http=127.0.0.1:8090 --origins=\"http://localhost:5173\"), then run /gsd-execute-phase 01 to continue with plan 01-02 (Wave 2: design tokens, components, Login screen, app shell).",
+  "context_notes": "Phase 01 is mid-execution, one plan down (01-01, local-first tracer) with the VPS/Cloudflare Pages half of that plan deliberately deferred rather than blocking the rest of the phase. Plans 01-02 and 01-03 have no further infra preconditions beyond the local PocketBase instance being reachable, so they can proceed fully locally. A separate follow-up plan (not yet created) should handle the real VPS deploy before Phase 1 is verified done, since the ROADMAP goal needs two real phones over the public internet."
+}
