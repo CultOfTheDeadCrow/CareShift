@@ -1,18 +1,18 @@
 ---
 gsd_state_version: 1.0
-current_phase: 1
+current_phase: 01
 current_phase_name: Shared Household Account
-status: planning
-stopped_at: Phase 1 context gathered
-last_updated: "2026-08-27T09:06:54.224Z"
-last_activity: 2026-08-27
-last_activity_desc: Roadmap created; 44 v1 requirements mapped across 4 MVP phases
-state_head: 590833c6e03b2fed74aef478f9b5c9bc64a8ea55
+status: blocked
+stopped_at: Phase 01 context updated for backend change (Appwrite -> self-hosted PocketBase); replan needed
+last_updated: "2026-08-28T18:52:30.324Z"
+last_activity: 2026-08-28
+last_activity_desc: Phase 01 halted — Appwrite Cloud rejected (US-incorporated), D-01 reopened
+state_head: 97f0a5c8ed3a89338e4419e224a8563911ce7e75
 progress:
   total_phases: 4
   completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
+  total_plans: 2
+  completed_plans: 1
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** At any moment, each parent can see how many Kinderkrankentage they have left — per child and against their per-parent cap — so they never unknowingly exceed the entitlement and can decide who claims a given sick day.
-**Current focus:** Phase 1 — Shared Household Account
+**Current focus:** Phase 01 — Shared Household Account
 
 ## Current Position
 
-Phase: 1 of 4 (Shared Household Account)
-Plan: 0 of TBD in current phase
-Status: Ready to plan
-Last activity: 2026-08-27 — Roadmap created; 44 v1 requirements mapped across 4 MVP phases
+Phase: 01 (Shared Household Account) — BLOCKED
+Plan: 1 of 2 (01-01 halted at Task 1)
+Status: Blocked — backend decision (D-01) reopened, awaiting re-evaluation
+Last activity: 2026-08-28 — Phase 01 halted; Appwrite Cloud rejected as backend (US-incorporated)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -62,7 +62,8 @@ Progress: [░░░░░░░░░░] 0%
 Decisions are logged in PROJECT.md Key Decisions table.
 Recent decisions affecting current work:
 
-- Roadmap: Backend is Appwrite Cloud (Frankfurt) for EU residency — research SUMMARY.md predates this and still names Supabase; PROJECT.md Key Decisions is authoritative.
+- **REOPENED 2026-08-28**: Backend was Appwrite Cloud (Frankfurt) for EU residency, but at Phase 01 Task 1 the user rejected it — Appwrite Inc. is US-incorporated (Delaware); data would be Frankfurt-hosted but the company is subject to the US CLOUD Act, same as Supabase/AWS/GCP. D-01 in PROJECT.md needs re-evaluation against EU-incorporated/self-hosted alternatives before Phase 01 resumes.
+- Roadmap: Backend is Appwrite Cloud (Frankfurt) for EU residency — research SUMMARY.md predates this and still names Supabase; PROJECT.md Key Decisions is authoritative. (superseded — see reopened note above)
 - Roadmap: Phase 1 carries the irreversible decisions — date-only column types, per-year limits rows, shared-account auth with multiple device sessions and one recovery email.
 - Roadmap: Cross-year date ranges are rejected at entry (LOG-05), so year scoping stays a plain `WHERE year = ?`; a New-Year illness is two episodes.
 - Roadmap: Quota counts are always derived on read from distinct calendar dates — no stored counters, no annual reset job.
@@ -91,6 +92,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-08-27T09:06:54.215Z
-Stopped at: Phase 1 context gathered
+Last session: 2026-08-28T18:52:30.316Z
+Stopped at: Phase 01 context updated for backend change (Appwrite -> self-hosted PocketBase); replan needed
 Resume file: .planning/phases/01-shared-household-account/01-CONTEXT.md
