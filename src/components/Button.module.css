@@ -1,0 +1,56 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-height: var(--tap-min);
+  padding: var(--space-sm) var(--space-lg);
+  border: var(--border-w) solid transparent;
+  border-radius: var(--radius-md);
+  font-size: var(--text-body);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-body);
+  cursor: pointer;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.fullWidth {
+  display: flex;
+  width: 100%;
+}
+
+/* Primary — accent background (UI-SPEC reserved use) */
+.primary {
+  background-color: var(--color-accent);
+  color: var(--color-surface);
+}
+
+.primary:not(:disabled):active {
+  background-color: var(--color-accent-pressed);
+}
+
+/* Secondary — white surface with a border */
+.secondary {
+  background-color: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text-primary);
+}
+
+.secondary:not(:disabled):active {
+  background-color: var(--color-canvas);
+}
+
+/* Destructive — destructive background (UI-SPEC reserved use) */
+.destructive {
+  background-color: var(--color-destructive);
+  color: var(--color-surface);
+}
+
+.destructive:not(:disabled):active {
+  background-color: var(--color-destructive-pressed);
+}
