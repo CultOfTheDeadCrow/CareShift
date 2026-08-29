@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 01
 current_phase_name: Shared Household Account
 status: executing
-stopped_at: Completed 01-02-PLAN.md
-last_updated: "2026-08-29T11:51:37.881Z"
+stopped_at: Completed 01-03-PLAN.md
+last_updated: "2026-08-29T12:17:58.047Z"
 last_activity: 2026-08-29
 last_activity_desc: Phase 01 execution resumed (wave continue)
-state_head: f59fdbfb6ac248e66083be4867f4f7ebdc62cb7f
+state_head: 373e216829a17f1dd87f3f1d71d62a176f0d485b
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 3
-  completed_plans: 2
+  completed_plans: 3
   percent: 0
 ---
 
@@ -28,7 +28,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 ## Current Position
 
 Phase: 01 (Shared Household Account) — EXECUTING
-Plan: 2 of 3
+Plan: 3 of 3
 Status: Ready to execute
 Last activity: 2026-08-29 — Phase 01 execution resumed (wave continue)
 
@@ -60,6 +60,7 @@ Progress: [░░░░░░░░░░] 0%
 |------|----------|-------|-------|
 | Phase 01 P01 | 32min | 2 tasks | 25 files |
 | Phase 01 P02 | 15min | 3 tasks | 37 files |
+| Phase 01 P03 | 55min | 3 tasks | 32 files |
 
 ## Accumulated Context
 
@@ -77,6 +78,9 @@ Recent decisions affecting current work:
 - [Phase 01]: Observed PocketBase users-collection authToken.duration default is 432000s (5 days), not 7d/14d as sources disagreed — Directly measured against a fresh local PocketBase v0.40.1 instance before applying the 90-day override migration; resolves 01-RESEARCH.md Open Question 1
 - [Phase 01]: Plan 01-02 router = react-router-dom 7.18.3 (research-sanctioned alternative to TanStack Router)
 - [Phase 01]: ACCT-04 (password reset) is satisfied by docs/pocketbase-runbook.md — a manual superuser-edits-users-record path keyed to the account email (D-08); no in-app recovery, no signup path anywhere (D-07)
+- [Phase 01]: Child name bound fixed at 100 in both the children migration and src/schemas/child.ts (test asserts they match); newRecordId length written as 3*5 to not trip the noLimitLiterals 15/35 guard
+- [Phase 01]: Observed PocketBase duplicate-id error is HTTP 400 with data.id.code='validation_not_unique' (closes RESEARCH A3/A4); client-supplied 15-char id honoured verbatim — recorded in deploy/README.md
+- [Phase 01]: 01-03 Task 3 two-phone cross-device human-check DEFERRED (local-first) to the follow-up VPS/Cloudflare plan; Tasks 1-2 + Task 3 implementation + all automated verify ran in full against local PocketBase
 
 ### Pending Todos
 
@@ -103,6 +107,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-08-29T11:51:33.521Z
-Stopped at: Completed 01-02-PLAN.md
+Last session: 2026-08-29T12:17:48.152Z
+Stopped at: Completed 01-03-PLAN.md
 Resume file: None

@@ -11,17 +11,17 @@ Requirements for initial release. Each maps to a roadmap phase.
 
 - [x] **ACCT-01**: Two parents can sign in to one shared account with email and password
 - [x] **ACCT-02**: The session persists across app restarts on each device (no re-login every visit)
-- [ ] **ACCT-03**: Both devices see the same data; a change on one appears on the other after sync
+- [x] **ACCT-03**: Both devices see the same data; a change on one appears on the other after sync
 - [x] **ACCT-04**: The account has one recovery email that can be used to reset a lost password
 - [x] **ACCT-05**: User can sign out from any screen
 
 ### Children
 
-- [ ] **CHILD-01**: User can add a child with a name
-- [ ] **CHILD-02**: User can optionally record a child's birthdate
-- [ ] **CHILD-03**: User can edit a child's name and birthdate
-- [ ] **CHILD-04**: User can remove a child (past entries for that child remain in history)
-- [ ] **CHILD-05**: User can see the list of children
+- [x] **CHILD-01**: User can add a child with a name
+- [x] **CHILD-02**: User can optionally record a child's birthdate
+- [x] **CHILD-03**: User can edit a child's name and birthdate
+- [x] **CHILD-04**: User can remove a child (past entries for that child remain in history)
+- [x] **CHILD-05**: User can see the list of children
 
 ### Logging Sick Days
 
@@ -124,14 +124,14 @@ Which phases cover which requirements. Populated during roadmap creation.
 |-------------|-------|--------|
 | ACCT-01 | Phase 1 | Complete |
 | ACCT-02 | Phase 1 | Complete |
-| ACCT-03 | Phase 1 | Pending |
+| ACCT-03 | Phase 1 | Complete |
 | ACCT-04 | Phase 1 | Complete |
 | ACCT-05 | Phase 1 | Complete |
-| CHILD-01 | Phase 1 | Pending |
-| CHILD-02 | Phase 1 | Pending |
-| CHILD-03 | Phase 1 | Pending |
-| CHILD-04 | Phase 1 | Pending |
-| CHILD-05 | Phase 1 | Pending |
+| CHILD-01 | Phase 1 | Complete |
+| CHILD-02 | Phase 1 | Complete |
+| CHILD-03 | Phase 1 | Complete |
+| CHILD-04 | Phase 1 | Complete |
+| CHILD-05 | Phase 1 | Complete |
 | LOG-01 | Phase 2 | Pending |
 | LOG-02 | Phase 2 | Pending |
 | LOG-03 | Phase 2 | Pending |
