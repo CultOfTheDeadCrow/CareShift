@@ -11,6 +11,13 @@ set -euo pipefail
 #   Check A (always): an unauthenticated POST to the users records endpoint
 #     must NOT succeed — the HTTP status must not be 200 or 201.
 #
+#   Check C (always): a rapid burst of unauthenticated failed logins against
+#     the `users` auth-with-password endpoint must trip PocketBase's rate
+#     limiter — at least one response in the burst must be HTTP 429. This
+#     proves migration 1756400800 (rateLimits.enabled = true) is applied on the
+#     target server (T-01-01). Without it, a stolen-nothing brute-force against
+#     the single shared household password is unthrottled.
+#
 #   Check B (only when PB_SUPERUSER_EMAIL and PB_SUPERUSER_PASSWORD are both
 #     set): a superuser creates a throwaway `users` record, that record signs
 #     in and successfully GETs the children list (proving the rule pin caused
@@ -38,6 +45,30 @@ if [ "$reg_status" = "200" ] || [ "$reg_status" = "201" ]; then
   fail "anonymous registration returned ${reg_status} — users.createRule is open"
 fi
 pass "anonymous registration refused (HTTP ${reg_status})"
+
+# --- Check C ----------------------------------------------------------------
+# Fire a rapid burst of unauthenticated failed logins. PocketBase's shipped
+# `*:auth` rate-limit rule is 2 requests / 3s, so a burst well above that must
+# produce at least one HTTP 429 once `rateLimits.enabled` is true
+# (migration 1756400800). 15 back-to-back requests clears the threshold with
+# wide margin and needs no inter-request timing.
+auth_burst_hits=""
+saw_429="no"
+for _ in $(seq 1 15); do
+  code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
+    -X POST "${PB_URL}/api/collections/users/auth-with-password" \
+    -H 'Content-Type: application/json' \
+    -d '{"identity":"brute-probe@careshift.test","password":"wrong-password-probe"}')"
+  auth_burst_hits="${auth_burst_hits}${code} "
+  if [ "$code" = "429" ]; then
+    saw_429="yes"
+  fi
+done
+
+if [ "$saw_429" != "yes" ]; then
+  fail "login burst produced no HTTP 429 (statuses: ${auth_burst_hits}) — rate limiting is OFF; migration 1756400800 not applied on ${PB_URL}"
+fi
+pass "login burst trips the rate limiter (statuses: ${auth_burst_hits})"
 
 # --- Check B -----------------------------------------------------------------
 if [ -z "${PB_SUPERUSER_EMAIL:-}" ] || [ -z "${PB_SUPERUSER_PASSWORD:-}" ]; then
