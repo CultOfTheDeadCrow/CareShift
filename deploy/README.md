@@ -58,6 +58,48 @@ disagreed on was correct — the actual default is 5 days, far too short for
 it explicitly via migration rather than relying on the shipped default; after
 the migration is applied, `authToken.duration = 7776000` (90 days).
 
+## Observed record-ID behaviour (closes 01-RESEARCH.md Assumptions A3 / A4)
+
+Smoke-tested against the local PocketBase v0.40.1 instance on 2026-08-29,
+after plan 01-03 Task 1's three collection migrations were applied, before
+`src/api/children.ts` was built on top:
+
+- **Client-supplied `id` is honoured verbatim (A3).** `POST
+  /api/collections/children/records` with a body carrying
+  `"id": "smoke000000test"` (a 15-character lowercase-alphanumeric string)
+  returned a record whose `id` was exactly `smoke000000test` — not a
+  regenerated value. A client-generated 15-char id is a usable idempotency
+  key; no `client_token` side column is needed (D-12 resolves to option a).
+
+- **Duplicate `id` on create returns a structured 400 (A4).** Repeating the
+  identical create returned:
+
+  ```
+  HTTP 400
+  {"data":{"id":{"code":"validation_not_unique","message":"Value must be unique."}},"message":"Failed to create record.","status":400}
+  ```
+
+  The exact per-field code string is **`validation_not_unique`**, nested at
+  `data.id.code`. `src/api/errors.ts` `isDuplicateId()` is written against
+  this shape (status 400 AND `data.id` present, with the `validation_not_unique`
+  code as the precise check), keeping the broader `status === 400 && data.id`
+  fallback 01-RESEARCH.md recommends so a future PocketBase version drift
+  degrades to a correct retry rather than a thrown error.
+
+- **The `year_configs.year` unique index is enforced.** A second `POST` for
+  `year = 2026` returned the same `validation_not_unique` 400, keyed on
+  `data.year`.
+
+- **Empty optional date columns round-trip as `""`, not `null`.** PocketBase
+  returns `"birth_date": ""` / `"archived_at": ""` for an unset optional
+  `date` field, so `src/api/map.ts` normalises `""` (and `undefined`) to
+  `null` on the way to the `Child` DTO (D-11 / D-18: never an empty string,
+  never today's date).
+
+The throwaway `children` row was deleted as the superuser immediately after
+(`DELETE .../records/smoke000000test` → 204, follow-up GET → 404); the
+`children` collection is back to zero rows.
+
 ## CORS is a browser control, not the access boundary
 
 `--origins` on the PocketBase serve command controls which browser origins
