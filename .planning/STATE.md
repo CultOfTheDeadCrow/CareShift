@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 01
 current_phase_name: Shared Household Account
 status: executing
-stopped_at: Completed 01-01-PLAN.md (Task 1 local-first, Task 3 full; Task 2 deferred)
-last_updated: "2026-08-28T21:05:45.406Z"
-last_activity: 2026-08-28
-last_activity_desc: Phase 01 execution started
-state_head: d63b5bd180bcd9bf1aaced29cd2065162869a786
+stopped_at: Completed 01-02-PLAN.md
+last_updated: "2026-08-29T11:51:37.881Z"
+last_activity: 2026-08-29
+last_activity_desc: Phase 01 execution resumed (wave continue)
+state_head: f59fdbfb6ac248e66083be4867f4f7ebdc62cb7f
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 3
-  completed_plans: 1
+  completed_plans: 2
   percent: 0
 ---
 
@@ -30,7 +30,7 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 Phase: 01 (Shared Household Account) — EXECUTING
 Plan: 2 of 3
 Status: Ready to execute
-Last activity: 2026-08-28 — Phase 01 execution started
+Last activity: 2026-08-29 — Phase 01 execution resumed (wave continue)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -59,6 +59,7 @@ Progress: [░░░░░░░░░░] 0%
 | Plan | Duration | Tasks | Files |
 |------|----------|-------|-------|
 | Phase 01 P01 | 32min | 2 tasks | 25 files |
+| Phase 01 P02 | 15min | 3 tasks | 37 files |
 
 ## Accumulated Context
 
@@ -74,6 +75,8 @@ Recent decisions affecting current work:
 - Roadmap: Quota counts are always derived on read from distinct calendar dates — no stored counters, no annual reset job.
 - [Phase 01]: Task 1 ran against local PocketBase (127.0.0.1:8090) instead of the VPS; Task 2 (Cloudflare Pages + phone verification) deferred entirely — PROJECT.md 'Phase 1 dev proceeds local-first' decision — VPS DNS/SSH and Cloudflare Pages project not yet provisioned
 - [Phase 01]: Observed PocketBase users-collection authToken.duration default is 432000s (5 days), not 7d/14d as sources disagreed — Directly measured against a fresh local PocketBase v0.40.1 instance before applying the 90-day override migration; resolves 01-RESEARCH.md Open Question 1
+- [Phase 01]: Plan 01-02 router = react-router-dom 7.18.3 (research-sanctioned alternative to TanStack Router)
+- [Phase 01]: ACCT-04 (password reset) is satisfied by docs/pocketbase-runbook.md — a manual superuser-edits-users-record path keyed to the account email (D-08); no in-app recovery, no signup path anywhere (D-07)
 
 ### Pending Todos
 
@@ -100,6 +103,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-08-28T21:05:45.396Z
-Stopped at: Completed 01-01-PLAN.md (Task 1 local-first, Task 3 full; Task 2 deferred)
+Last session: 2026-08-29T11:51:33.521Z
+Stopped at: Completed 01-02-PLAN.md
 Resume file: None
