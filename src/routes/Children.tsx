@@ -12,6 +12,7 @@ import { SkeletonRow } from '../components/SkeletonRow';
 import { useChildMutations, useChildren } from '../hooks/useChildren';
 import type { Child } from '../hooks/useChildren';
 import { bornLine, isActive } from '../lib/childDisplay';
+import { childrenView } from '../lib/childrenViewState';
 import styles from './Children.module.css';
 
 const LOAD_FAILED = "Couldn't load your children. Check your connection, then retry.";
@@ -34,17 +35,44 @@ export function Children() {
   // `archived.length > 0` check below covers visibility on its own.
   const [archivedThisSession, setArchivedThisSession] = useState(false);
 
+  const view = childrenView({ isPending, isError, hasData: data !== undefined });
+
   const children = data ?? [];
   const active = children.filter(isActive);
   const archived = children.filter((child) => !isActive(child));
 
+  // WR-03: mutation error flags live on the persistent React Query mutation
+  // objects, so a failure survives a form re-open or a switch to another child.
+  // Every form open/close/cancel and every target switch clears the relevant
+  // flag first, so a fresh interaction always starts from a clean error state.
+  function openForm(next: FormState) {
+    add.reset();
+    edit.reset();
+    setForm(next);
+  }
+
+  function openArchiveDialog(child: Child) {
+    archive.reset();
+    setArchiveTarget(child);
+  }
+
+  function closeArchiveDialog() {
+    archive.reset();
+    setArchiveTarget(null);
+  }
+
+  function handleRestore(id: string) {
+    restore.reset();
+    restore.mutate(id);
+  }
+
   function handleSubmit(values: ChildFormValues) {
     if (form?.kind === 'add') {
-      add.mutate(values, { onSuccess: () => setForm(null) });
+      add.mutate(values, { onSuccess: () => openForm(null) });
     } else if (form?.kind === 'edit') {
       edit.mutate(
         { id: form.child.id, patch: values },
-        { onSuccess: () => setForm(null) },
+        { onSuccess: () => openForm(null) },
       );
     }
   }
@@ -61,19 +89,20 @@ export function Children() {
 
   const activeMutation = form?.kind === 'edit' ? edit : add;
   const showArchived = archivedThisSession || archived.length > 0;
+  const ready = view.status === 'ready';
 
   return (
     <main className={styles.screen}>
       <header className={styles.header}>
         <h1 className={styles.title}>Children</h1>
-        {!isPending && !isError && !form && active.length > 0 ? (
-          <Button variant="primary" onClick={() => setForm({ kind: 'add' })}>
+        {ready && !form && active.length > 0 ? (
+          <Button variant="primary" onClick={() => openForm({ kind: 'add' })}>
             Add child
           </Button>
         ) : null}
       </header>
 
-      {isPending ? (
+      {view.status === 'loading' ? (
         <div className={styles.list}>
           <SkeletonRow />
           <SkeletonRow />
@@ -81,12 +110,16 @@ export function Children() {
         </div>
       ) : null}
 
-      {isError ? (
+      {view.status === 'error' ? (
         <ErrorCard onRetry={() => refetch()}>{LOAD_FAILED}</ErrorCard>
       ) : null}
 
-      {!isPending && !isError ? (
+      {ready ? (
         <>
+          {view.refetchFailed ? (
+            <ErrorCard onRetry={() => refetch()}>{LOAD_FAILED}</ErrorCard>
+          ) : null}
+
           {form ? (
             <ChildForm
               key={form.kind === 'edit' ? form.child.id : 'add'}
@@ -99,7 +132,7 @@ export function Children() {
               submitting={activeMutation.isPending}
               saveFailed={activeMutation.isError}
               onSubmit={handleSubmit}
-              onCancel={() => setForm(null)}
+              onCancel={() => openForm(null)}
             />
           ) : null}
 
@@ -107,7 +140,7 @@ export function Children() {
             <div className={styles.empty}>
               <h2 className={styles.emptyHeading}>{EMPTY_HEADING}</h2>
               <p className={styles.emptyBody}>{EMPTY_BODY}</p>
-              <Button variant="primary" fullWidth onClick={() => setForm({ kind: 'add' })}>
+              <Button variant="primary" fullWidth onClick={() => openForm({ kind: 'add' })}>
                 Add child
               </Button>
             </div>
@@ -125,7 +158,7 @@ export function Children() {
                         <button
                           type="button"
                           className={styles.editLink}
-                          onClick={() => setForm({ kind: 'edit', child })}
+                          onClick={() => openForm({ kind: 'edit', child })}
                         >
                           Edit
                         </button>
@@ -133,7 +166,7 @@ export function Children() {
                           type="button"
                           className={styles.archiveButton}
                           aria-label={`Archive ${child.name}`}
-                          onClick={() => setArchiveTarget(child)}
+                          onClick={() => openArchiveDialog(child)}
                         >
                           <Archive />
                         </button>
@@ -148,7 +181,7 @@ export function Children() {
           {showArchived ? (
             <ArchivedSection
               archived={archived}
-              onRestore={(id) => restore.mutate(id)}
+              onRestore={handleRestore}
               restoringId={restore.isPending ? (restore.variables ?? null) : null}
               restoreFailed={restore.isError}
             />
@@ -164,7 +197,7 @@ export function Children() {
         confirmVariant="destructive"
         confirmInFlight={archive.isPending}
         onConfirm={confirmArchive}
-        onCancel={() => setArchiveTarget(null)}
+        onCancel={closeArchiveDialog}
       >
         Their sick-day history stays saved. You can restore them anytime from the
         Archived list.
