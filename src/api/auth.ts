@@ -19,6 +19,14 @@ export function getSession(): Session | null {
   return { id: record.id as string, email: record.email as string };
 }
 
+// Clears this device's persisted auth token. Serves two callers: the
+// user-initiated sign-out below, and the automatic 401 handler in
+// src/lib/queryClient.ts. Keeping it here preserves the D-04 seam — the SDK
+// auth store is only ever touched from inside src/api/.
+export function clearSession(): void {
+  pb.authStore.clear();
+}
+
 export function logout(): void {
   // No server-side logout endpoint exists — PocketBase is stateless (D-09).
   // This clears only THIS device's locally stored token and makes no network
@@ -28,5 +36,5 @@ export function logout(): void {
   // is a PocketBase architectural property, not a bug, and account-wide
   // invalidation ("sign out all devices") is deliberately out of Phase 1
   // scope (01-CONTEXT.md Deferred Ideas).
-  pb.authStore.clear();
+  clearSession();
 }
