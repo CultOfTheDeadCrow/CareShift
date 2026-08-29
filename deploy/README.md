@@ -15,6 +15,14 @@ machine (`./pocketbase serve`), against which the SPA was built and manually
 verified. The VPS deploy, Traefik routing, and Cloudflare Pages publish are
 deferred to a follow-up plan — see "Deferred to follow-up plan" below.
 
+## Operational runbook
+
+For day-to-day operations once PocketBase is running — the **manual password
+reset** (the v1 recovery mechanism, ACCT-04 / D-08), the lost-phone procedure,
+and the `pb_data` backup procedure — see **[`docs/pocketbase-runbook.md`](../docs/pocketbase-runbook.md)**.
+This file (`deploy/README.md`) covers build and deploy; the runbook covers what
+to do after.
+
 ## Two distinct credentials (Pitfall B)
 
 PocketBase has **two separate auth collections that must never be conflated**:
