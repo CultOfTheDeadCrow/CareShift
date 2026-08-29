@@ -99,6 +99,16 @@ export function EyeOff(props: IconProps) {
   );
 }
 
+export function Archive(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="4.5" width="17" height="4" rx="1" />
+      <path d="M5 8.5V18a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 18V8.5" />
+      <path d="M10 12h4" />
+    </Icon>
+  );
+}
+
 /* --- Navigation glyphs (bottom bar) --- */
 
 export function OverviewIcon(props: IconProps) {
@@ -115,6 +125,17 @@ export function SettingsIcon(props: IconProps) {
     <Icon {...props}>
       <circle cx="12" cy="12" r="3.2" />
       <path d="M12 3.5v2.2M12 18.3v2.2M4.6 7.8l1.9 1.1M17.5 15.1l1.9 1.1M4.6 16.2l1.9-1.1M17.5 8.9l1.9-1.1" />
+    </Icon>
+  );
+}
+
+export function ChildrenIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="8.5" cy="7" r="2.6" />
+      <circle cx="16" cy="8.5" r="2.1" />
+      <path d="M4 19v-1.5a4.5 4.5 0 0 1 9 0V19" />
+      <path d="M14 19v-1a3.8 3.8 0 0 1 6 0v1" />
     </Icon>
   );
 }

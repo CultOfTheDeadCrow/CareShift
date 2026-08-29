@@ -1,0 +1,85 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  padding: var(--space-2xl) var(--space-md) var(--space-xl);
+  min-height: 100vh;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.title {
+  font-size: var(--text-heading);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-heading);
+  color: var(--color-text-primary);
+}
+
+/* The list sits on the canvas; each row paints its own white surface. */
+.list {
+  list-style: none;
+  padding: 0;
+  border-top: var(--border-w) solid var(--color-border);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xl);
+  padding: var(--space-3xl) var(--space-md) var(--space-xl);
+  text-align: center;
+}
+
+.emptyHeading {
+  font-size: var(--text-display);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-display);
+  color: var(--color-text-primary);
+}
+
+.emptyBody {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--color-text-secondary);
+  max-width: 36ch;
+}
+
+.editLink {
+  min-height: var(--tap-min);
+  padding: var(--space-xs) var(--space-sm);
+  border: none;
+  background: transparent;
+  font-size: var(--text-label);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-label);
+  color: var(--color-accent);
+  cursor: pointer;
+}
+
+.archiveButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+}
+
+.dialogError {
+  display: block;
+  margin-top: var(--space-sm);
+  font-size: var(--text-label);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-label);
+  color: var(--color-destructive);
+}

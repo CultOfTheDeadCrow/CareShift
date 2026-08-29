@@ -1,6 +1,6 @@
 import type { ComponentType, SVGProps } from 'react';
 
-import { OverviewIcon, SettingsIcon } from '../components/icons';
+import { ChildrenIcon, OverviewIcon, SettingsIcon } from '../components/icons';
 
 export interface NavItem {
   /** Route path this item links to. */
@@ -17,11 +17,10 @@ export interface NavItem {
  * The single source of truth for the bottom navigation. BottomNav renders one
  * item per entry rather than hard-coding links.
  *
- * Plan 01-03 appends the Children entry here, next to the `/children` route it
- * adds — at this commit the nav accurately describes the app that exists
- * (Overview + Settings).
+ * Order matches the 01-UI-SPEC bottom-nav row: Overview, Children, Settings.
  */
 export const navItems: NavItem[] = [
   { to: '/', label: 'Overview', Icon: OverviewIcon, end: true },
+  { to: '/children', label: 'Children', Icon: ChildrenIcon },
   { to: '/settings', label: 'Settings', Icon: SettingsIcon },
 ];

@@ -8,6 +8,7 @@ import {
 import { BottomNav } from './components/BottomNav';
 import { SplashScreen } from './components/SplashScreen';
 import { useSession } from './hooks/useSession';
+import { Children } from './routes/Children';
 import { Login } from './routes/Login';
 import { Overview } from './routes/Overview';
 import { Settings } from './routes/Settings';
@@ -41,6 +42,7 @@ const router = createBrowserRouter([
     element: <RequireSession />,
     children: [
       { path: '/', element: <Overview /> },
+      { path: '/children', element: <Children /> },
       { path: '/settings', element: <Settings /> },
     ],
   },
