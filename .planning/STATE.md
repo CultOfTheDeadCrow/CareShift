@@ -116,5 +116,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-08-29
-Stopped at: /gsd-secure-phase 01 → verified (01-SECURITY.md, threats_open 0). Phase 01 code + security done; still human_needed on 5 UAT items owned by the follow-up infra plan. Next: plan the Hetzner VPS + Cloudflare Pages + two-phone infra plan.
+Stopped at: /gsd-secure-phase 01 → verified. Then started /gsd-plan-phase 2 → exited at the CONTEXT gate: Phase 2 needs discuss-phase first (no 02-CONTEXT.md; MVP + UI hint). Next: /gsd-discuss-phase 2, then /gsd-ui-phase 2, then /gsd-plan-phase 2. Phase 01 still human_needed on the deferred infra plan.
 Resume file: None
