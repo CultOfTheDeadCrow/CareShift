@@ -1,0 +1,120 @@
+/*
+ * Hand-authored inline SVG glyphs, committed to the repository (D-20).
+ *
+ * No icon npm package and no icon CDN — every path below is drawn here. The
+ * third-party-asset guard from plan 01-01 fails the build on an external
+ * asset URL; D-20 (GDPR Art. 9 child health data, no third-party egress) is
+ * the reason it exists.
+ *
+ * Each icon is decorative by default (aria-hidden) — the control that wraps
+ * it carries the accessible label. Pass `title` + drop aria-hidden only when
+ * an icon stands alone with no adjacent text.
+ *
+ * The seven glyphs named by the UI-SPEC Phase 1 target set:
+ *   ChevronLeft, ChevronRight, Calendar, Check, Close, Eye, EyeOff
+ * Plus two navigation glyphs the bottom bar needs (Overview, Settings) —
+ * same hand-authored, no-package rule.
+ */
+import type { SVGProps } from 'react';
+
+type IconProps = SVGProps<SVGSVGElement>;
+
+function Icon({ children, ...props }: IconProps) {
+  return (
+    <svg
+      width="24"
+      height="24"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden={props['aria-label'] ? undefined : true}
+      focusable="false"
+      {...props}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function ChevronLeft(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M15 5 8 12l7 7" />
+    </Icon>
+  );
+}
+
+export function ChevronRight(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m9 5 7 7-7 7" />
+    </Icon>
+  );
+}
+
+export function Calendar(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3.5" y="5" width="17" height="14.5" rx="2" />
+      <path d="M3.5 9.5h17M8 3.5v3M16 3.5v3" />
+    </Icon>
+  );
+}
+
+export function Check(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="m5 12.5 4.5 4.5L19 7" />
+    </Icon>
+  );
+}
+
+export function Close(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 6l12 12M18 6 6 18" />
+    </Icon>
+  );
+}
+
+export function Eye(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12Z" />
+      <circle cx="12" cy="12" r="3" />
+    </Icon>
+  );
+}
+
+export function EyeOff(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 4l16 16" />
+      <path d="M9.6 5.6A10.6 10.6 0 0 1 12 5.5c6.5 0 10 6.5 10 6.5a17.6 17.6 0 0 1-3.4 4.1M6.3 7.7A17.5 17.5 0 0 0 2 12s3.5 6.5 10 6.5a10.9 10.9 0 0 0 4.2-.8" />
+      <path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" />
+    </Icon>
+  );
+}
+
+/* --- Navigation glyphs (bottom bar) --- */
+
+export function OverviewIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 13 12 5l8 8" />
+      <path d="M6 11v8h12v-8" />
+    </Icon>
+  );
+}
+
+export function SettingsIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="3.2" />
+      <path d="M12 3.5v2.2M12 18.3v2.2M4.6 7.8l1.9 1.1M17.5 15.1l1.9 1.1M4.6 16.2l1.9-1.1M17.5 8.9l1.9-1.1" />
+    </Icon>
+  );
+}

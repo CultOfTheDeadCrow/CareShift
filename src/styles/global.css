@@ -1,0 +1,89 @@
+/*
+ * Element resets, the light-only theme, and the type/colour foundation.
+ * Component-specific rules live in co-located *.module.css files; this file
+ * is only the global baseline.
+ */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+* {
+  margin: 0;
+}
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--color-text-primary);
+  background-color: var(--color-canvas);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+#root {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  /* the content column sits on a white-adjacent canvas; screens paint their
+     own surfaces */
+}
+
+/* Text controls render at 16px so iOS Safari never auto-zooms the viewport
+   on focus (UI-SPEC Typography rule). Hard-set to 16px rather than a token
+   reference so the intent survives a token rename. */
+input,
+select,
+textarea {
+  font-size: 16px;
+  font-family: inherit;
+  line-height: var(--leading-body);
+  color: inherit;
+}
+
+button {
+  font-family: inherit;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+}
+
+a {
+  color: var(--color-accent);
+}
+
+/* Visible keyboard focus ring on every interactive element (UI-SPEC Color:
+   "Keyboard focus on every interactive element"). */
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-focus-ring);
+  outline-offset: var(--focus-ring-offset);
+  border-radius: var(--radius-sm);
+}
+
+/* Pointer users never see the ring; keyboard users always do. */
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: var(--font-semibold);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

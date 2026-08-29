@@ -1,0 +1,67 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.label {
+  font-size: var(--text-label);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-label);
+  color: var(--color-text-primary);
+}
+
+.control {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+}
+
+.input {
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: var(--space-sm) var(--space-md);
+  border: var(--border-w) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  /* A long value scrolls within the single line rather than widening the
+     field or wrapping (UI-SPEC long-email row). */
+  overflow-x: auto;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+
+/* Leave room for the trailing control so the value never slides under it. */
+.control:has(.trailing) .input {
+  padding-right: calc(var(--tap-min) + var(--space-xs));
+}
+
+.input:focus {
+  border-color: var(--color-accent);
+}
+
+.input[aria-invalid='true'] {
+  border-color: var(--color-destructive);
+}
+
+.trailing {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+}
+
+.helper {
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  color: var(--color-text-secondary);
+}
+
+.error {
+  font-size: var(--text-label);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-label);
+  color: var(--color-destructive);
+}

@@ -1,0 +1,18 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  padding-inline-start: calc(var(--space-md) - var(--focus-ring-width));
+  border: var(--border-w) solid var(--color-border);
+  border-inline-start: var(--focus-ring-width) solid var(--color-destructive);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+}
+
+.message {
+  font-size: var(--text-label);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-label);
+  color: var(--color-destructive);
+}
