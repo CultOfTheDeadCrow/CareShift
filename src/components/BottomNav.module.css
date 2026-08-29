@@ -1,0 +1,39 @@
+.nav {
+  position: fixed;
+  inset-inline: 0;
+  inset-block-end: 0;
+  z-index: 50;
+  margin: 0 auto;
+  max-width: var(--content-max);
+  height: var(--nav-h);
+  display: flex;
+  background-color: var(--color-surface);
+  border-top: var(--border-w) solid var(--color-border);
+}
+
+.item {
+  flex: 1;
+  min-height: var(--tap-min);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+  text-decoration: none;
+  color: var(--color-text-secondary);
+}
+
+.active {
+  color: var(--color-accent);
+}
+
+.icon {
+  width: var(--space-lg);
+  height: var(--space-lg);
+}
+
+.label {
+  font-size: var(--text-label);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-label);
+}

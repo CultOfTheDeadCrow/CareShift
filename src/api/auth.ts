@@ -20,8 +20,13 @@ export function getSession(): Session | null {
 }
 
 export function logout(): void {
-  // No server-side logout endpoint exists — PocketBase is stateless. This
-  // clears only this device's local token; the token itself remains valid
-  // server-side until natural expiry.
+  // No server-side logout endpoint exists — PocketBase is stateless (D-09).
+  // This clears only THIS device's locally stored token and makes no network
+  // call; there is nothing to call and nothing to await. The other parent's
+  // phone holds its own independently-issued token and stays signed in. The
+  // token cleared here stays cryptographically valid until it expires — that
+  // is a PocketBase architectural property, not a bug, and account-wide
+  // invalidation ("sign out all devices") is deliberately out of Phase 1
+  // scope (01-CONTEXT.md Deferred Ideas).
   pb.authStore.clear();
 }
