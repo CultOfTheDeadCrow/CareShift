@@ -1,0 +1,30 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xl);
+  padding: var(--space-2xl) var(--space-md);
+  text-align: center;
+}
+
+.title {
+  align-self: stretch;
+  text-align: start;
+  font-size: var(--text-heading);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-heading);
+  color: var(--color-text-primary);
+}
+
+.body {
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--color-text-secondary);
+  max-width: 36ch;
+}
+
+.link {
+  font-size: var(--text-body);
+  font-weight: var(--font-semibold);
+  color: var(--color-accent);
+}

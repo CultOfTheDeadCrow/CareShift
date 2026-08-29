@@ -1,0 +1,8 @@
+.shell {
+  min-height: 100vh;
+}
+
+.content {
+  /* Leave room for the fixed bottom nav so the last row is never covered. */
+  padding-bottom: calc(var(--nav-h) + var(--space-md));
+}
