@@ -31,7 +31,7 @@ describe('mapChildRecord', () => {
   });
 
   it('never leaks the SDK collection metadata fields', () => {
-    const child = mapChildRecord(rawChild) as Record<string, unknown>;
+    const child = mapChildRecord(rawChild) as unknown as Record<string, unknown>;
     expect('collectionId' in child).toBe(false);
     expect('collectionName' in child).toBe(false);
     expect('birth_date' in child).toBe(false);
