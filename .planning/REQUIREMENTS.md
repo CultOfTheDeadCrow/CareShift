@@ -12,8 +12,8 @@ Requirements for initial release. Each maps to a roadmap phase.
 - [x] **ACCT-01**: Two parents can sign in to one shared account with email and password
 - [x] **ACCT-02**: The session persists across app restarts on each device (no re-login every visit)
 - [ ] **ACCT-03**: Both devices see the same data; a change on one appears on the other after sync
-- [ ] **ACCT-04**: The account has one recovery email that can be used to reset a lost password
-- [ ] **ACCT-05**: User can sign out from any screen
+- [x] **ACCT-04**: The account has one recovery email that can be used to reset a lost password
+- [x] **ACCT-05**: User can sign out from any screen
 
 ### Children
 
@@ -125,8 +125,8 @@ Which phases cover which requirements. Populated during roadmap creation.
 | ACCT-01 | Phase 1 | Complete |
 | ACCT-02 | Phase 1 | Complete |
 | ACCT-03 | Phase 1 | Pending |
-| ACCT-04 | Phase 1 | Pending |
-| ACCT-05 | Phase 1 | Pending |
+| ACCT-04 | Phase 1 | Complete |
+| ACCT-05 | Phase 1 | Complete |
 | CHILD-01 | Phase 1 | Pending |
 | CHILD-02 | Phase 1 | Pending |
 | CHILD-03 | Phase 1 | Pending |
