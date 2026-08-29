@@ -131,6 +131,19 @@ child health data). On the VPS this means a local `cp -r` or `rsync` to
 another path on the same host (or another host under the same operator's
 control), not Dropbox/iCloud/S3/etc.
 
+## Resource contention with Foundry VTT (T-01-06)
+
+PocketBase will run on the smallest Hetzner tier alongside an existing Foundry
+VTT instance. PocketBase is a single Go binary with an embedded SQLite database
+and a minimal idle footprint — that lightweight profile is precisely why it was
+chosen over Appwrite's multi-container stack (D-01). Given that, resource
+contention (one service starving the other of memory or CPU) is accepted as an
+operational watch item rather than mitigated in code: after the first real
+deploy, and again after Phase 2 adds sick-day entry volume, watch VPS
+memory/CPU (and Foundry's responsiveness during a session) and move PocketBase
+to its own tier if headroom gets tight. This paragraph is the documentation the
+`accept` disposition for T-01-06 requires.
+
 ## Local development (this pass)
 
 PocketBase runs as a plain local binary, not yet containerized/deployed:
