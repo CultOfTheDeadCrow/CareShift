@@ -3,11 +3,11 @@ gsd_state_version: 1.0
 current_phase: 01
 current_phase_name: Shared Household Account
 status: executing
-stopped_at: Completed 01-03-PLAN.md
-last_updated: "2026-08-29T22:00:00.000Z"
+stopped_at: Completed quick task 260829-ueo (T-01-01 rate limiting, T-01-06 doc, T-01-18 guard)
+last_updated: "2026-08-29T19:59:48.821Z"
 last_activity: 2026-08-29
 last_activity_desc: "verify-work 01: UAT partial — 3 passed, 5 blocked on follow-up infra plan"
-state_head: 373e216829a17f1dd87f3f1d71d62a176f0d485b
+state_head: e7fd4264bb8a05425ec33ff5e2d4b112c9a80a52
 progress:
   total_phases: 4
   completed_phases: 0
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 
 ## Current Position
 
-Phase: 01 (Shared Household Account) — GATE (code done, UAT partial)
-Plan: 3 of 3 executed + quick task 260829-sm8 (CR-01 fix)
-Status: CR-01 cleared. UAT 3/8 passed (session persistence, visual pass, password-reset runbook); 5 blocked on the follow-up infra plan (two phones + VPS + Cloudflare Pages). Phase stays human_needed until that plan runs.
-Last activity: 2026-08-29 — /gsd-verify-work 01: UAT partial (3 passed, 5 blocked)
+Phase: 01 (Shared Household Account) — GATE (code done, security verified, UAT partial)
+Plan: 3 of 3 executed + quick tasks 260829-sm8 (CR-01) + 260829-ueo (T-01-01)
+Status: CR-01 cleared. Security: 01-SECURITY.md verified, threats_open 0 (23 closed, 3 accepted-deferred to the infra plan: T-01-02/04/07). UAT 3/8 passed; 5 blocked on the follow-up infra plan (two phones + VPS + Cloudflare Pages). Phase stays human_needed until that plan runs + /gsd-verify-work 01 completes.
+Last activity: 2026-08-29 — /gsd-secure-phase 01: SECURED (T-01-01 rate-limiting fixed + verified live)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -81,6 +81,7 @@ Recent decisions affecting current work:
 - [Phase 01]: Child name bound fixed at 100 in both the children migration and src/schemas/child.ts (test asserts they match); newRecordId length written as 3*5 to not trip the noLimitLiterals 15/35 guard
 - [Phase 01]: Observed PocketBase duplicate-id error is HTTP 400 with data.id.code='validation_not_unique' (closes RESEARCH A3/A4); client-supplied 15-char id honoured verbatim — recorded in deploy/README.md
 - [Phase 01]: 01-03 Task 3 two-phone cross-device human-check DEFERRED (local-first) to the follow-up VPS/Cloudflare plan; Tasks 1-2 + Task 3 implementation + all automated verify ran in full against local PocketBase
+- [Phase 01]: PocketBase v0.40.1 ships settings.rateLimits.enabled = false; migration 1756400800 flips it on so the *:auth 2-req/3s limiter throttles brute-force. Verified live: failed-login burst went from 0x 429 to 13x 429.
 
 ### Pending Todos
 
@@ -102,6 +103,7 @@ None yet.
 | # | Description | Date | Commit | Directory |
 |---|-------------|------|--------|-----------|
 | 260829-sm8 | Fix CR-01 + WR-01/02/03 + WR-06 from 01-REVIEW.md (close PocketBase users self-registration; keep children list through failed refetch; route 401 to /login; reset stale save errors; guard the users collection) | 2026-08-29 | 074635a | [260829-sm8-fix-cr-01-wr-01-02-03-from-planning-phas](./quick/260829-sm8-fix-cr-01-wr-01-02-03-from-planning-phas/) |
+| 260829-ueo | Fix T-01-01 (enable PocketBase login rate limiting via migration 1756400800) + T-01-06 watch-item doc + T-01-18 children-API delete-call guard, from the Phase 01 security audit | 2026-08-29 | e7fd426 | [260829-ueo-fix-t-01-01-enable-pocketbase-rate-limit](./quick/260829-ueo-fix-t-01-01-enable-pocketbase-rate-limit/) |
 
 ## Deferred Items
 
@@ -114,5 +116,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-08-29
-Stopped at: /gsd-verify-work 01 → UAT partial (3 passed: session persistence, visual pass, password-reset runbook; 5 blocked on the follow-up infra plan). Phase 01 stays human_needed. Next: plan the Hetzner VPS + Cloudflare Pages + two-phone infra plan.
-Resume file: .planning/phases/01-shared-household-account/.continue-here.md (partly stale — CR-01 resolved; infra + two-phone items still open)
+Stopped at: /gsd-secure-phase 01 → verified (01-SECURITY.md, threats_open 0). Phase 01 code + security done; still human_needed on 5 UAT items owned by the follow-up infra plan. Next: plan the Hetzner VPS + Cloudflare Pages + two-phone infra plan.
+Resume file: None
