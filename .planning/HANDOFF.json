@@ -1,38 +1,42 @@
 {
   "version": "1.0",
-  "timestamp": "2026-08-28T21:07:13.480Z",
+  "timestamp": "2026-08-29T12:30:15.723Z",
   "phase": "01",
   "phase_name": "Shared Household Account",
   "phase_dir": ".planning/phases/01-shared-household-account",
-  "plan": 2,
+  "plan": 3,
   "task": null,
   "total_tasks": null,
   "status": "paused",
   "completed_tasks": [
-    {"id": "01-01", "name": "Local-first PocketBase auth tracer", "status": "done", "commit": "bb41612"}
+    {"id": "01-01", "name": "Local-first PocketBase auth tracer + date primitives + SDK-seam lint", "status": "done", "commit": "bb41612"},
+    {"id": "01-02", "name": "Design tokens, primitives, login screen, app shell, sign-out, runbook", "status": "done", "commit": "36d80c1"},
+    {"id": "01-03", "name": "children/parents/year_configs collections + api surface + Children screen", "status": "done", "commit": "e442c8a"}
   ],
   "remaining_tasks": [
-    {"id": "01-02", "name": "Design tokens, components, Login screen, app shell + bottom nav", "status": "not_started"},
-    {"id": "01-03", "name": "Children collection, api layer, sync, Children screen", "status": "not_started"},
-    {"id": "followup-vps-deploy", "name": "Provision Hetzner VPS + Cloudflare Pages, redeploy PocketBase, run deferred Task 2 of 01-01", "status": "not_started"}
+    {"id": "gate-1", "name": "Decide + act on code-review BLOCKER CR-01 (open PocketBase user registration)", "status": "not_started"},
+    {"id": "gate-2", "name": "Optionally fix review warnings WR-01/WR-02/WR-03", "status": "not_started"},
+    {"id": "gate-3", "name": "Re-run verifier after CR-01 fix; then /gsd-verify-work 01 for the deferred UAT items", "status": "not_started"},
+    {"id": "gate-4", "name": "Follow-up infra plan: Hetzner VPS + Traefik deploy + Cloudflare Pages + two-phone verification (owns 01-01 Task 2 + 01-03 Task 3 human-checks)", "status": "not_started"}
   ],
   "blockers": [
-    {"description": "Local PocketBase server process is not currently running (it was stopped when the executor session ended). pb_data/ persists on disk with the seeded superuser + shared users record + applied migration.", "type": "technical", "workaround": "Restart with: ./pocketbase serve --http=127.0.0.1:8090 --origins=\"http://localhost:5173\" (from repo root) before resuming any dev work or plan 01-02/01-03 execution."},
-    {"description": ".env.example and .env.local were never created — this session's own global Claude Code permission config denies Read/Write on any .env* path.", "type": "human_action", "workaround": "Manually create both files per deploy/README.md \"Environment variables — manual step required\" (VITE_PB_URL, PB_SSH_HOST). Local verification so far used a shell-exported VITE_PB_URL instead."},
-    {"description": "Phase 01 cannot be verified complete until the deferred VPS deploy + Cloudflare Pages work happens — see deploy/README.md \"Deferred to follow-up plan\".", "type": "human_action", "workaround": "Provision Hetzner VPS DNS + non-interactive SSH + Cloudflare Pages project, then run a follow-up plan to redeploy PocketBase to the VPS and complete 01-01 Task 2."}
+    {"description": "CR-01 (CONFIRMED live against local PocketBase): anonymous POST /api/collections/users/records returns HTTP 200 and creates a user. Combined with `@request.auth.id != \"\"` rules on children/parents/year_configs, once deployed publicly anyone could self-register and read/modify children's names + birthdates (GDPR Art. 9). Violates D-07.", "type": "technical", "workaround": "Add a pb_migration setting users.createRule = null and manageRule = null; also close WR-06 (make src/guards/migrationRules.test.ts audit the users collection). Not yet done — user paused before deciding."},
+    {"description": "Phase 01 verification status is human_needed (0 code gaps). 8 UAT items in 01-UAT.md are all deferred infra / two-phone / visual-pass checks.", "type": "human_action", "workaround": "Run /gsd-verify-work 01 once a deployed environment + two phones exist."},
+    {"description": "VPS DNS/SSH + Cloudflare Pages project not provisioned. public/_redirects and .nvmrc do not exist yet (part of deferred 01-01 Task 2).", "type": "human_action", "workaround": "Follow-up infra plan."}
   ],
   "async_jobs": [],
   "human_actions_pending": [
-    {"action": "Provision Hetzner VPS subdomain DNS record + confirm non-interactive SSH works, and create the Cloudflare Pages project (build cmd npm run build, output dist)", "context": "Needed to complete the deferred VPS deploy + Task 2 of plan 01-01 before Phase 1 can be verified done", "blocking": false},
-    {"action": "Create .env.example and .env.local by hand", "context": "This session's environment permissions block Claude from writing .env* files", "blocking": false},
-    {"action": "Restart local PocketBase before resuming dev work: ./pocketbase serve --http=127.0.0.1:8090 --origins=\"http://localhost:5173\"", "context": "Server process does not persist across sessions; pb_data/ (superuser + shared user + migration) is intact on disk", "blocking": true}
+    {"action": "Decide how to handle CR-01: (a) fix CR-01 + WR-01/02/03 now, (b) fix only CR-01, (c) run /gsd-secure-phase 01 first, (d) defer CR-01 to the infra plan (not recommended).", "context": "Confirmed exploitable GDPR hole; one migration away from being real on public deploy.", "blocking": true},
+    {"action": "Provision Hetzner VPS (DNS, non-interactive SSH), reconcile deploy/careshift-pocketbase.container against the real Foundry/Traefik convention, deploy PocketBase behind Traefik.", "context": "ROADMAP Phase 1 goal requires two real phones over the public internet; deploy/README.md is an explicitly unverified template.", "blocking": false},
+    {"action": "Create Cloudflare Pages project + add public/_redirects and .nvmrc + widen PocketBase --origins.", "context": "Deferred 01-01 Task 2.", "blocking": false},
+    {"action": "By hand: create .env.local with VITE_PB_URL (this session's permission config refuses all .env* writes).", "context": "Local dev + build currently rely on a shell-exported VITE_PB_URL.", "blocking": false}
   ],
   "decisions": [
-    {"decision": "Cleared the stale 01-01-SUMMARY.md (status: halted, from the superseded Appwrite-rejection checkpoint)", "rationale": "The backend decision was already resolved (self-hosted PocketBase, recorded in PROJECT.md) and 01-01-PLAN.md fully rewritten; the halt record was leftover bookkeeping incorrectly blocking 01-02/01-03 in the plan index", "phase": "01"},
-    {"decision": "Phase 1 dev proceeds local-first against a local PocketBase instance; VPS deploy (Traefik/Podman/DNS) and Cloudflare Pages publish deferred to a follow-up plan", "rationale": "Hetzner VPS DNS/SSH and Cloudflare Pages were not provisioned at Phase 1 kickoff and blocked all coding work; PocketBase's single-binary nature makes local dev fully viable for schema/auth/UI work", "phase": "01"},
-    {"decision": "01-01 Task 1 executed against local PocketBase; Task 3 executed in full; Task 2 (Cloudflare Pages publish + cross-device phone proof) explicitly skipped, not faked", "rationale": "Task 2's precondition (real public HTTPS PocketBase origin) is unmet in the local-first pass", "phase": "01"}
+    {"decision": "Wave 3 (01-03) ran local-first: Tasks 1 & 2 in full against local PocketBase incl. the live duplicate-id smoke test; Task 3's screen/components/nav built; only the two-phone cross-device human-check deferred.", "rationale": "User decision this session, consistent with 01-01/01-02. Task 3's precondition (Cloudflare Pages + two phones) genuinely cannot be met locally.", "phase": "01"},
+    {"decision": "Worktree isolation forced to none (sequential executors on main working tree).", "rationale": "No git remote -> worktree.base-check reports shouldDegrade (fork-ref-unknown, #683). Expected on this machine. The .gsd/dispatch-isolation-sentinel.json must say isolation:\"none\" before each Agent(gsd-executor) dispatch or the harness guard refuses it — re-assert with: node ~/.claude/gsd-core/bin/gsd-tools.cjs query dispatch-isolation --raw --phase 01 --force-isolation none  (must be the LAST dispatch-isolation call — a plain call re-resolves it back to harness-worktree).", "phase": "01"},
+    {"decision": "Code review + verifier both run; REVIEW.md (4bc812b) and VERIFICATION.md + UAT.md (4b246dc) committed. Phase NOT marked complete.", "rationale": "Verifier returned human_needed; reviewer returned 1 blocker.", "phase": "01"}
   ],
   "uncommitted_files": [],
-  "next_action": "Restart local PocketBase (./pocketbase serve --http=127.0.0.1:8090 --origins=\"http://localhost:5173\"), then run /gsd-execute-phase 01 to continue with plan 01-02 (Wave 2: design tokens, components, Login screen, app shell).",
-  "context_notes": "Phase 01 is mid-execution, one plan down (01-01, local-first tracer) with the VPS/Cloudflare Pages half of that plan deliberately deferred rather than blocking the rest of the phase. Plans 01-02 and 01-03 have no further infra preconditions beyond the local PocketBase instance being reachable, so they can proceed fully locally. A separate follow-up plan (not yet created) should handle the real VPS deploy before Phase 1 is verified done, since the ROADMAP goal needs two real phones over the public internet."
+  "next_action": "Ask the user which CR-01 path they want (fix CR-01 + WR-01/02/03 / fix only CR-01 / run /gsd-secure-phase 01 / defer). Then act. After CR-01 is closed, re-run the phase verifier; the phase then stays human_needed pending the deferred infra plan + /gsd-verify-work 01.",
+  "context_notes": "Ran /gsd-resume-work then /gsd-execute-phase 01. Wave 2 (01-02) and Wave 3 (01-03) executed cleanly by background gsd-executor subagents in sequential mode. All automated checks green: npm run lint, npm test (71), npm run test:tz (71), npm run build. Then ran the two phase gates. Code review (gsd-code-reviewer, standard depth, 50 files) found CR-01 BLOCKER which I verified is live against the local instance (anonymous signup succeeded, HTTP 200) — I deleted the test user afterward, only household@careshift.local remains. Verifier (gsd-verifier) returned human_needed, 18/21 must-haves verified hard, 0 code gaps. Local PocketBase (v0.40.1, pid was 14133) is running at 127.0.0.1:8090 with the 3 collections + seeds applied to gitignored pb_data; leave it or restart with: ./pocketbase serve --http=127.0.0.1:8090 --origins=\"http://localhost:5173\" from repo root. The 01-03 executor also created a throwaway superuser dev@local.test in pb_data (password unknown to me; harmless, gitignored)."
 }
