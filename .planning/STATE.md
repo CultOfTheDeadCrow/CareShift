@@ -4,9 +4,9 @@ current_phase: 01
 current_phase_name: Shared Household Account
 status: executing
 stopped_at: Completed 01-03-PLAN.md
-last_updated: "2026-08-29T18:55:00.000Z"
+last_updated: "2026-08-29T22:00:00.000Z"
 last_activity: 2026-08-29
-last_activity_desc: "Completed quick task 260829-sm8: CR-01 + WR-01/02/03/06 fixed"
+last_activity_desc: "verify-work 01: UAT partial — 3 passed, 5 blocked on follow-up infra plan"
 state_head: 373e216829a17f1dd87f3f1d71d62a176f0d485b
 progress:
   total_phases: 4
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 
 ## Current Position
 
-Phase: 01 (Shared Household Account) — GATE (blocker cleared)
+Phase: 01 (Shared Household Account) — GATE (code done, UAT partial)
 Plan: 3 of 3 executed + quick task 260829-sm8 (CR-01 fix)
-Status: CR-01 blocker resolved; re-run phase verifier, then follow-up infra plan + /gsd-verify-work 01
-Last activity: 2026-08-29 — Completed quick task 260829-sm8 (CR-01 + WR-01/02/03/06)
+Status: CR-01 cleared. UAT 3/8 passed (session persistence, visual pass, password-reset runbook); 5 blocked on the follow-up infra plan (two phones + VPS + Cloudflare Pages). Phase stays human_needed until that plan runs.
+Last activity: 2026-08-29 — /gsd-verify-work 01: UAT partial (3 passed, 5 blocked)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -114,5 +114,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-08-29
-Stopped at: Completed quick task 260829-sm8 (CR-01 + WR-01/02/03/06 fixed, all gates green). Phase 01 gate blocker cleared — next: re-run phase verifier.
-Resume file: .planning/phases/01-shared-household-account/.continue-here.md (stale — CR-01 now resolved)
+Stopped at: /gsd-verify-work 01 → UAT partial (3 passed: session persistence, visual pass, password-reset runbook; 5 blocked on the follow-up infra plan). Phase 01 stays human_needed. Next: plan the Hetzner VPS + Cloudflare Pages + two-phone infra plan.
+Resume file: .planning/phases/01-shared-household-account/.continue-here.md (partly stale — CR-01 resolved; infra + two-phone items still open)
