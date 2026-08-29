@@ -4,9 +4,9 @@ current_phase: 01
 current_phase_name: Shared Household Account
 status: executing
 stopped_at: Completed 01-03-PLAN.md
-last_updated: "2026-08-29T12:17:58.047Z"
+last_updated: "2026-08-29T18:55:00.000Z"
 last_activity: 2026-08-29
-last_activity_desc: Phase 01 execution resumed (wave continue)
+last_activity_desc: "Completed quick task 260829-sm8: CR-01 + WR-01/02/03/06 fixed"
 state_head: 373e216829a17f1dd87f3f1d71d62a176f0d485b
 progress:
   total_phases: 4
@@ -27,10 +27,10 @@ See: .planning/PROJECT.md (updated 2026-08-27)
 
 ## Current Position
 
-Phase: 01 (Shared Household Account) — EXECUTING
-Plan: 3 of 3
-Status: Ready to execute
-Last activity: 2026-08-29 — Phase 01 execution resumed (wave continue)
+Phase: 01 (Shared Household Account) — GATE (blocker cleared)
+Plan: 3 of 3 executed + quick task 260829-sm8 (CR-01 fix)
+Status: CR-01 blocker resolved; re-run phase verifier, then follow-up infra plan + /gsd-verify-work 01
+Last activity: 2026-08-29 — Completed quick task 260829-sm8 (CR-01 + WR-01/02/03/06)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -97,6 +97,12 @@ None yet.
 - Phase 4 needs a real iPhone for install, offline and update-flow testing — secure the device before that phase begins.
 - Phase 1 not yet verifiable end-to-end: Task 2 (Cloudflare Pages publish + real phone cross-origin sign-in) fully deferred, and Task 1's VPS/Traefik/pb_data-container-recreate criteria are unverified — a follow-up plan must provision the Hetzner VPS + Cloudflare Pages and re-run these.
 
+### Quick Tasks Completed
+
+| # | Description | Date | Commit | Directory |
+|---|-------------|------|--------|-----------|
+| 260829-sm8 | Fix CR-01 + WR-01/02/03 + WR-06 from 01-REVIEW.md (close PocketBase users self-registration; keep children list through failed refetch; route 401 to /login; reset stale save errors; guard the users collection) | 2026-08-29 | 074635a | [260829-sm8-fix-cr-01-wr-01-02-03-from-planning-phas](./quick/260829-sm8-fix-cr-01-wr-01-02-03-from-planning-phas/) |
+
 ## Deferred Items
 
 Items acknowledged and deferred at milestone close, most recent first:
@@ -107,6 +113,6 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-08-29T12:17:48.152Z
-Stopped at: Completed 01-03-PLAN.md
-Resume file: None
+Last session: 2026-08-29
+Stopped at: Completed quick task 260829-sm8 (CR-01 + WR-01/02/03/06 fixed, all gates green). Phase 01 gate blocker cleared — next: re-run phase verifier.
+Resume file: .planning/phases/01-shared-household-account/.continue-here.md (stale — CR-01 now resolved)
