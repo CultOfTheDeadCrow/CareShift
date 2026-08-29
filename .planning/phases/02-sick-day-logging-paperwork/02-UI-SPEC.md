@@ -261,45 +261,176 @@ New episodes are created with `note_status = pending`, `submission_status = not_
 
 ## UI Considerations
 
-> Shape-rooted UI *state* coverage. Empty/error COPY lives in the Copywriting Contract above; this section covers state coverage and references those rows.
+> Shape-rooted UI *state* coverage, from the post-verification `ui-consideration-probe` run over the
+> 13 named Phase 2 surfaces. Empty/error COPY lives in the Copywriting Contract above; this section
+> covers state coverage and references those rows. Resolved in `--auto` (yolo) mode.
 
-Applicable state considerations resolved: **19 covered, 2 backstop, 0 unresolved**
+Applicable state considerations: **81** — **51 explicit · 10 backstop · 20 dismissed · 0 unresolved**.
+All 10 backstop items collapse to essentially two narrow-width visual checks (see the checklist below the table).
 
-| Category | Element(s) | Status | Resolution / Reason |
-|----------|------------|--------|---------------------|
-| loading | History list (`list-collection`) | ✅ covered | Screen title + filter row render immediately; list area shows 3 `SkeletonRow` placeholders until `listEntries()` resolves (Phase 1 pattern). |
-| loading | entry form submit (`form`) | ✅ covered | Save button disabled with in-flight label "Saving…"; all fields disabled; no full-screen spinner. |
-| loading | quick-log round-trip (`interactive-control` → `nav`) | ✅ covered | The Overview "Log sick day" button shows no spinner; on the pre-filled `/log` form the "Save sick day" button goes in-flight, then the route replaces to `/log?id=<new>` in edit mode with the success line. |
-| loading | inline status change from sheet / edit form (`interactive-control`) | ✅ covered | Optimistic: the radio + badge update immediately; on failure they revert and the inline error copy shows. Sheet does not close on failure. |
-| loading | route transition to `/log` and `/history` (`nav`) | ✅ covered | Client routes render synchronously; only the auth gate waits (Phase 1). |
-| error | History load failed (`list-collection`) | ✅ covered | `ErrorCard` with the defined copy + "Retry" secondary button replaces the list; nav + filter row still usable. On a settled error *with* cached rows, the list is NOT blanked (reuse `childrenViewState` pattern → non-destructive banner). |
-| error | entry save failed (`form`) | ✅ covered | Inline `role="status"` message above the action pair with the verbatim Phase 1 copy; form stays filled; mutation flag reset on next edit. |
-| error | status change failed (`interactive-control`) | ✅ covered | Value reverts; inline copy near the control; retriable. |
-| error | delete failed (`form`/`interactive-control`) | ✅ covered | Copy inside the still-open dialog below the body; "Delete" button returns from in-flight; retriable or cancellable. |
-| error | overlap detected on save (`form`) | ✅ covered | Not an error state — a `Dialog` with "Save anyway" (primary) / "Go back". Names the clashing parent, child and date range (D-23). Runs on create and edit (D-25). |
-| error | cross-year range on save (`form`) | ✅ covered | Inline destructive field error under the date block; Save blocked until fixed (D-12). Not a modal. |
-| empty | History — nothing logged ever (`list-collection`) | ✅ covered | Display heading "No sick days yet" + body + "Log sick day" primary button; centered, `--space-xl`/`--space-3xl` rhythm. |
-| empty | History — filters exclude everything (`list-collection`) | ✅ covered | "No sick days match these filters." + "Clear filters" link (resets to current year / all / all). Distinct from the never-logged empty state. |
-| empty | entry form — household has no active children (`form`) | ✅ covered | "Add a child before you log a sick day." + "Go to Children" link; child/parent/date controls hidden until a child exists. |
-| empty | entry form — create mode, nothing stored for quick-log (`form`) | ✅ covered | No chip pre-selected, no parent segment pre-selected, dates empty; the user picks normally. The form is fully usable with an empty `platform/` last-used cache (D-14). |
-| partial | episode with end date left empty (`form`) | ✅ covered | Treated as a single-day episode; `end_date` mirrors `start_date` on save (D-09); helper text sets the expectation. History row shows "1 day" and a single-date range. |
-| partial | episode with no comment (`form`/`static-content`) | ✅ covered | "Note (optional)" is genuinely optional; an absent note renders nothing on the edit form beyond the empty textarea and nothing on the history row. |
-| partial | create form hides the two status fields (`form`) | ✅ covered | By design (D-11): create shows child + parent + dates + note only; status defaults (`pending` / `not_submitted`) are applied server-side and become editable in edit mode. |
-| populated | History — typical volume (`list-collection`) | ✅ covered | Flat, newest-first (`start_date` desc, `id` tiebreaker — D-17); white rows on `#F4F6F8`, 1px dividers; each row: primary (child · range), secondary (parent · N days), meta-row (2 badges). No month grouping, no counter. |
-| zero-one-many | day count in the row and in copy (`static-content`) | ✅ covered | "1 day" vs "3 days" — singular/plural handled by the `src/lib/` day-count helper (distinct `YYYY-MM-DD` count of the inclusive range). No "0 days" is possible (start date is required). |
-| zero-one-many | year filter option list (`nav`/`interactive-control`) | ✅ covered | 0 prior years → the select still contains the current year (always present). 1 → current + that year. Many → all descending. Default is always the current year. |
-| zero-one-many | child chip row count (`form`) | ✅ covered | 1 child → a single chip (still selectable, still shown — no auto-select, keep it explicit). Many → wraps. Archived children never appear (active list only). |
-| overflow | History list exceeds the viewport (`list-collection`) | ✅ covered | Content area scrolls vertically; bottom nav fixed; filter row may be `position: sticky`; no horizontal scroll. |
-| overflow | many children in the chip row (`form`) | ✅ covered | Chips wrap to multiple lines with an 8px gap both axes; no horizontal scroll, no "more" affordance. |
-| overflow | two status badges + long child name in one row (`list-collection`) | 🧪 backstop | **Contract:** the badges render on a dedicated full-width meta-row **below** the `ListRow` primary/secondary text (a deliberate refinement of D-16's "trailing" placement — forced by the Phase 1 14px minimum text rule, which makes two 14px badges overflow a trailing slot at 320–360px). The child name in `primary` truncates with ellipsis (Phase 1 `ListRow` already does this). Needs a visual check at 320px width with a ~100-char child name + both badges at their longest ("No note needed" + "Not submitted"). |
-| long-text | long child name in a chip / segmented / dialog / row (`form`/`static-content`) | 🧪 backstop | **Contract:** chip label truncates with ellipsis at ~60% column width; segmented labels are parent names (short by nature) and truncate the same way; the overlap and delete `Dialog` bodies use `overflow-wrap: anywhere` and wrap (Phase 1 `Dialog.module.css` already sets this on the title). Needs a visual check with a ~100-char name in the overlap dialog body and a chip. |
-| long-text | long comment / note on the edit form (`form`) | ✅ covered | `<textarea>` grows to 3 rows then scrolls; the value wraps; never truncated on the edit form. Not shown on the history row at all, so no row overflow risk. |
-| overflow | bottom nav gains a 4th item (`nav`) | ✅ covered | 4 fixed items with short static labels ("Overview", "History", "Children", "Settings") split the bar evenly; each keeps a 44px tap target at 320px width (4 × ~80px). No scroll, no "more" menu. |
+### Entry form — `/log` create + edit (`form`)
+
+| Category | Status | Resolution / Reason |
+|----------|--------|---------------------|
+| empty | ✅ explicit | Zero active children → the whole form is replaced by "Add a child before you log a sick day." + "Go to Children" (child/parent/date controls hidden). Create mode with an empty `platform/` last-used cache (D-14) still renders a fully usable blank form — no chip or segment pre-selected, dates empty. |
+| loading | ✅ explicit | Edit mode reads from the already-loaded entries list (TanStack, Phase 1 pattern) — the route renders synchronously, no spinner. On submit the Save button takes its in-flight label ("Saving…") and all fields disable; no full-screen spinner. |
+| error | ✅ explicit | Save failure → "Couldn't save. Check your connection and try again." inline above the action pair (`role="status"`, `aria-live="polite"`, verbatim Phase 1). Form stays filled; mutation flag `.reset()` on the next edit. |
+| partial | ✅ explicit | End date optional, mirrors start on save (D-09); note optional; create mode deliberately omits the two status fields (D-11) — they default server-side to `pending` / `not_submitted` and become editable in edit mode. |
+| overflow | ✅ explicit | The form is a vertically scrolling full-screen route; content scrolls under a fixed bottom nav; no horizontal scroll at 320px. |
+| long-text | 🧪 backstop | A long child name in a chip truncates with ellipsis at ~60% content-column width (full name always shown in edit mode); the disclaimer paragraph and dialog bodies wrap (`overflow-wrap: anywhere`). **Check A.** |
+
+### Overview quick-log control (`interactive-control` + `form`)
+
+| Category | Status | Resolution / Reason |
+|----------|--------|---------------------|
+| empty | ✅ explicit | With an empty last-used cache the "Log sick day" button still navigates to `/log`; the form opens blank (D-14). No disabled/hidden state on the button. |
+| loading | ✅ explicit | The Overview button shows no spinner; on the pre-filled form the "Save sick day" button goes in-flight, then the route `replace`s to `/log?id=<new>` in edit mode with the "Sick day saved…" success line (D-13). |
+| error | ✅ explicit | A failed quick-save uses the same inline "Couldn't save…" message on the form; the user stays on the pre-filled form, nothing lost. |
+| partial | ✅ explicit | Quick-log pre-fills only date = today and the last-used child (D-13); parent and end date are intentionally left for the user — this partial prefill is the designed happy path. |
+| long-text | ✕ dismissed | The control is a fixed-label primary button ("Log sick day") with no user-derived or dynamic text. |
+
+### History list — `/history` (`list-collection`)
+
+| Category | Status | Resolution / Reason |
+|----------|--------|---------------------|
+| empty | ✅ explicit | Two distinct states — never-logged: Display/28 "No sick days yet" + body + "Log sick day" primary button, centred (`--space-xl`/`--space-3xl`); filters-exclude-all: "No sick days match these filters." + "Clear filters" accent link (resets to current year / all children / all parents). |
+| loading | ✅ explicit | Title + filter row render immediately; the list area shows 3 `SkeletonRow` placeholders until `listEntries()` resolves (Phase 1 pattern). |
+| error | ✅ explicit | `ErrorCard` + "Couldn't load your sick days. Check your connection, then retry." + "Retry" secondary button replaces the list; nav + filter row stay usable. On a settled error that still has cached rows the list is NOT blanked — non-destructive banner (`childrenViewState` pattern). |
+| populated | ✅ explicit | Flat, newest-first (`start_date` desc, `id` tiebreaker — D-17); white rows on `#F4F6F8`, 1px dividers; each row = primary (`child · range`), secondary (`parent · N days`), meta-row (2 badges). No month grouping, no total counter. |
+| partial | ✅ explicit | A row with no end date shows "1 day" + a single date; a missing note renders nothing; note/submission status always carry a value (defaults), so no badge is ever absent. |
+| overflow | ✅ explicit | The content area scrolls vertically under the fixed bottom nav; the filter row may be `position: sticky; top: 0`; never any horizontal scroll. |
+| zero-one-many | ✅ explicit | Zero → the empty state; one → a single row; many → rows stack newest-first. Day-count copy is singular/plural ("1 day" / "3 days") via the `src/lib/` helper. |
+
+### History filter row (`interactive-control` + `list` + `nav`)
+
+| Category | Status | Resolution / Reason |
+|----------|--------|---------------------|
+| empty | ✅ explicit | No select is ever empty — Child always carries "All children", Parent always "All parents", Year always contains at least the current year. |
+| loading | ✅ explicit | The row's structure renders immediately with the app shell; Child/Year option lists fill in from the already-loaded children and entries queries; no separate spinner on the selects. |
+| error | ✕ dismissed | The filter row has no independent fetch — its options derive from the children and entries queries whose failure is already handled by the list's error state. |
+| populated | ✅ explicit | Three always-visible native `<select>` controls labelled Child / Parent / Year; defaults current year / All parents / All children (D-18). |
+| partial | ✅ explicit | If the entries set spans only the current year, Year holds just that one option; the controls still render and function. |
+| overflow | ✅ explicit | The three selects sit in a row that wraps at narrow widths with an 8px gap; each native control opens the phone's OS picker, which handles long option lists. |
+| zero-one-many | ✅ explicit | Year options — 0 prior years → current year only; 1 → current + that year; many → all descending. Default is always the current year. |
+| long-text | 🧪 backstop | A very long child name as an `<option>` label is truncated/wrapped by the native OS picker; the closed select shows the truncated value. **Check A.** |
+
+### History row — reused `ListRow` (`list-collection`)
+
+| Category | Status | Resolution / Reason |
+|----------|--------|---------------------|
+| empty | ✕ dismissed | A row is only rendered when an episode exists; the zero case is the list-level empty state. |
+| loading | ✅ explicit | During list load the row is replaced by `SkeletonRow`; rows never load independently. |
+| error | ✅ explicit | A per-row status-change failure reverts the badge to its last saved value and shows "Couldn't update the status…" inline near the control; the row is otherwise never in an error state. |
+| populated | ✅ explicit | primary `{ChildName} · {date range}`, secondary `{ParentName} · {N} day(s)`, full-width meta-row of two `StatusBadge`s (doctor's note then submission). |
+| partial | ✅ explicit | Single-day episode → "1 day" + a single date; absent note → nothing extra; both statuses always carry a value. |
+| overflow | 🧪 backstop | The two badges render on a dedicated full-width meta-row **below** the `ListRow` primary/secondary text — a deliberate refinement of D-16's "trailing" placement, forced by the Phase 1 14px-minimum text rule (two 14px badges overflow a trailing slot at 320–360px). Primary text truncates with ellipsis. **Check B.** |
+| zero-one-many | ✅ explicit | Singular/plural day count via the `src/lib/` helper; a single row and many rows both just stack. |
+| long-text | 🧪 backstop | Long child name in `primary` truncates with ellipsis (Phase 1 `ListRow` behaviour). **Check B.** |
+
+### `ChildChips` — child selector (`form` + `list-collection`)
+
+| Category | Status | Resolution / Reason |
+|----------|--------|---------------------|
+| empty | ✅ explicit | Zero active children → the parent form shows "Add a child before you log a sick day." + "Go to Children"; the chip row is not rendered. |
+| loading | ✅ explicit | The active-children list is already loaded (Phase 1 query); chips render synchronously. If a load is genuinely in flight, the form area reuses the Phase 1 skeleton pattern. |
+| error | ✅ explicit | A children-query failure reuses Phase 1's non-destructive children error handling; previously cached names still render as chips. |
+| populated | ✅ explicit | One chip per active child in a wrapping flex row; selected chip = `--color-accent` fill + white label, unselected = surface bg + 1px border. |
+| partial | ✕ dismissed | A chip is fully defined by one required field — the child's display name; there is no partial-chip state. |
+| overflow | ✅ explicit | Chips wrap to multiple lines with an 8px gap on both axes; no horizontal scroll, no "more" affordance. |
+| zero-one-many | ✅ explicit | One child → a single chip, still shown and still requiring an explicit tap (no auto-select); many → wraps; archived children never appear. |
+| long-text | 🧪 backstop | A long child name chip truncates with ellipsis at ~60% of the content column; the full name is always visible in the edit form. **Check A.** |
+
+### `ParentSegmented` — parent selector (`interactive-control` + `form`)
+
+| Category | Status | Resolution / Reason |
+|----------|--------|---------------------|
+| empty | ✕ dismissed | The household always has exactly two parents (Phase 1 D-15); the control can never render with zero segments. |
+| loading | ✅ explicit | The two parent display names come from the household account loaded at the auth gate (Phase 1); the control renders synchronously with no spinner. |
+| error | ✕ dismissed | Parent names are part of the already-authenticated household context — no independent fetch that can fail at this control. |
+| partial | ✕ dismissed | Exactly one of two segments is selected; there is no partial-selection state — an unselected control is the "no parent chosen" validation case ("Choose who stayed home."). |
+| long-text | 🧪 backstop | Parent display names are short by nature; a long one truncates with ellipsis like a chip within its 50% segment. **Check A.** |
+
+### `StatusBadge` — read-only status indicator (`static-content`)
+
+| Category | Status | Resolution / Reason |
+|----------|--------|---------------------|
+| overflow | ✅ explicit | 8px dot + 14px label in an `inline-flex`; two badges share the full-width meta-row with an 8px gap, so they never overflow a row's trailing slot (the reason the meta-row exists). |
+| long-text | ✅ explicit | Badge labels are a closed 6-value vocabulary of short strings (longest "No note needed" / "Not submitted"); no user-derived text, so no truncation is needed. |
+
+### `StatusSheet` — inline status editor (`form` + `list-collection`)
+
+| Category | Status | Resolution / Reason |
+|----------|--------|---------------------|
+| empty | ✕ dismissed | The sheet only opens against an existing episode whose two status enums always carry a value (defaults applied server-side); there is no empty state. |
+| loading | ✅ explicit | Opens instantly against the already-loaded row; each radio change is optimistic (radio + badge update immediately); in-flight shows no spinner. |
+| error | ✅ explicit | A failed status write reverts the radio + badge to the last saved value and shows "Couldn't update the status. Check your connection and try again." inline near the control; the sheet stays open. |
+| populated | ✅ explicit | Two `<fieldset>`s, legends "Doctor's note" / "Submission", three 44px native radio rows each, current values pre-selected; footer "Done" + top-right close. |
+| partial | ✕ dismissed | Both status enums are always fully set; there is no partial state. |
+| overflow | ✅ explicit | The panel is bottom-anchored, full width up to `--content-max`, `padding --space-lg`; six 44px radio rows + header/footer fit a phone viewport; if height is ever exceeded the panel scrolls internally with the backdrop fixed. |
+| zero-one-many | ✕ dismissed | The sheet always shows exactly two groups of exactly three fixed options — no variable count. |
+| long-text | ✅ explicit | Radio labels are the same closed 6-value vocabulary as the badges; no user text. |
+
+### Overlap warning dialog — reused `Dialog` (`interactive-control` + `static-content`)
+
+| Category | Status | Resolution / Reason |
+|----------|--------|---------------------|
+| loading | ✅ explicit | The overlap check runs client-side on submit against the already-loaded entries list (D-23/D-25); the `Dialog` opens synchronously with no loading state. "Save anyway" then runs the mutation with the normal in-flight button. |
+| error | ✅ explicit | If "Save anyway" fails, the dialog has closed and the failure surfaces as the standard inline "Couldn't save…" message on the form. |
+| overflow | 🧪 backstop | The body names parent + child + date range; long names wrap via `overflow-wrap: anywhere` (Phase 1 `Dialog.module.css`). **Check A.** |
+| long-text | 🧪 backstop | Same as `overflow` — long child/parent names wrap in the dialog body. **Check A.** |
+
+### Delete confirmation dialog — reused `Dialog` (`form` / `interactive-control`)
+
+| Category | Status | Resolution / Reason |
+|----------|--------|---------------------|
+| loading | ✅ explicit | The `Dialog` opens synchronously; the "Delete" button shows an in-flight state during the mutation. |
+| error | ✅ explicit | "Couldn't delete this episode. Check your connection and try again." renders inline inside the still-open dialog below the body; the button returns from in-flight; retriable or cancellable with "Keep". |
+| overflow | 🧪 backstop | The body names child + date range; a long child name wraps via `overflow-wrap: anywhere`. **Check A.** |
+| long-text | 🧪 backstop | Same — long child name wraps in the dialog body. **Check A.** |
+
+### `HistoryIcon` — 4th nav glyph (`media`)
+
+| Category | Status | Resolution / Reason |
+|----------|--------|---------------------|
+| empty | ✕ dismissed | A static inline SVG committed to the repo — always present, no "no data" state. |
+| loading | ✕ dismissed | Inline SVG ships in the JS bundle — no fetch, no load state. |
+| error | ✕ dismissed | Inline SVG cannot fail to load. |
+| populated | ✕ dismissed | A single fixed 24×24 glyph — no content-volume dimension. |
+| partial | ✕ dismissed | Static asset — it renders complete or the build fails. |
+| overflow | ✅ explicit | Authored at a 24×24 `viewBox` like every other nav glyph and sized by the nav item; it cannot overflow. |
+| zero-one-many | ✕ dismissed | Exactly one glyph. |
+| long-text | ✕ dismissed | An icon carries no text (`aria-hidden` unless standalone). |
+
+### Bottom navigation bar — 4th item added (`nav` + `list-collection`)
+
+| Category | Status | Resolution / Reason |
+|----------|--------|---------------------|
+| empty | ✕ dismissed | Exactly 4 fixed items, always present — no empty state. |
+| loading | ✅ explicit | The nav renders synchronously with the app shell (Phase 1); the active item derives from the current route; nothing async. |
+| error | ✕ dismissed | Nav items are static client routes — nothing to fetch or fail. |
+| populated | ✅ explicit | 4 items — Overview · History · Children · Settings — with short static labels splitting a 56px bar evenly; active item in accent. |
+| partial | ✕ dismissed | The item set is fixed and complete. |
+| overflow | ✅ explicit | 4 fixed items with short labels split the bar evenly; each keeps a 44px tap target at 320px (4 × ~80px); no scroll, no "more" menu. |
+| zero-one-many | ✅ explicit | Always exactly 4 items — the count is fixed by design; adding a 5th would require re-checking the 44px floor. |
+| long-text | ✅ explicit | Labels are four fixed short strings (longest "Overview" / "Children" / "Settings"); no user text; they fit at 320px. |
+
+### Backstop visual checks (execution must run these)
+
+- **Check A — narrow-width truncation / wrap.** At 320px CSS width, with a ~100-char child name and a
+  long parent name: a `ChildChips` chip label ellipsis-truncates at ~60% column width; a
+  `ParentSegmented` segment label truncates the same way; the entry-form disclaimer wraps; the
+  overlap and delete `Dialog` bodies wrap (`overflow-wrap: anywhere`); a native `<select>` filter
+  shows a truncated `<option>` value. Nothing clips, overlaps, or forces horizontal scroll.
+- **Check B — history-row meta-row.** At 320–360px width, a row with a ~100-char child name plus both
+  status badges at their longest ("No note needed" + "Not submitted"): the badges sit on a dedicated
+  full-width meta-row below the text (NOT the `ListRow` trailing slot — refinement of D-16), the
+  primary line ellipsis-truncates, and both 14px badge labels render in full without wrapping mid-word.
 
 <!-- Status vocabulary:
-     ✅ covered   → plain truth string lifted into must_haves.truths
+     ✅ explicit  → plain truth string lifted into must_haves.truths
      🧪 backstop  → { statement, verification: backstop }; no explicit evidence at verify → insufficient_spec → human_needed
-     ⚠ unresolved → explicit planner assumption -->
+     ✕ dismissed  → relevance-filtered out with a reason (audit trail); not lifted
+     ⚠ unresolved → explicit planner assumption (none in this phase) -->
 
 ---
 
@@ -317,11 +448,11 @@ Third-party registries: **none declared.** No CDN assets, no icon package, no fo
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: FLAG (non-blocking — no explicit focal point declared for the entry form / history screen; executor infers from Phase 1's title→content→actions hierarchy)
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
 
-**Approval:** pending
+**Approval:** VERIFIED (gsd-ui-checker, 2026-08-29) — 5 PASS / 1 FLAG, no blocking issues. UI-consideration probe run post-verification: 81 applicable, 51 explicit / 10 backstop / 20 dismissed / 0 unresolved.
