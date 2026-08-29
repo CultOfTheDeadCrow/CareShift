@@ -15,6 +15,11 @@ import {
 import type { ChildInput, ChildPatch } from '../schemas/child';
 import type { Child } from '../api/types';
 
+// Re-exported so the Children screen and its components depend only on this
+// hook module for both data and the DTO type (D-04 layering — screens never
+// reach into src/api/).
+export type { Child } from '../api/types';
+
 export const childrenQueryKey = ['children'] as const;
 
 export function useChildren() {
