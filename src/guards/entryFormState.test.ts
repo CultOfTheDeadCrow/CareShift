@@ -65,13 +65,13 @@ describe('entry form state wiring (LOG-05, LOG-07, LOG-09)', () => {
   });
 
   it('does not give the overlap dialog confirm button the destructive variant', () => {
-    const overlapBlock = dialogBlockWith(logCode, 'Save anyway');
+    const overlapBlock = dialogBlockWith(logCode, 'confirmOverlap');
     expect(overlapBlock).not.toBeNull();
     expect(DESTRUCTIVE_RE.test(overlapBlock as string)).toBe(false);
   });
 
   it('still gives the delete dialog confirm button the destructive variant', () => {
-    const deleteBlock = dialogBlockWith(logCode, 'Delete this sick day?');
+    const deleteBlock = dialogBlockWith(logCode, 'confirmDelete');
     expect(deleteBlock).not.toBeNull();
     expect(DESTRUCTIVE_RE.test(deleteBlock as string)).toBe(true);
   });

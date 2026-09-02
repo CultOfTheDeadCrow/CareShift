@@ -17,6 +17,7 @@ import type { Entry } from '../hooks/useEntries';
 import { useParents } from '../hooks/useParents';
 import { isActive } from '../lib/childDisplay';
 import { formatDateRange } from '../lib/entryDisplay';
+import { findOverlap } from '../lib/entryOverlap';
 import type { EntryPatch } from '../schemas/entry';
 import styles from './Log.module.css';
 
@@ -28,6 +29,12 @@ const DELETE_CONFIRM = 'Delete';
 const DELETE_CANCEL = 'Keep';
 const DELETE_FAILED =
   "Couldn't delete this episode. Check your connection and try again.";
+
+// UI-SPEC Copywriting Contract — verbatim (overlap warning dialog, D-23 / LOG-09).
+// The confirm is a PRIMARY button — proceeding is a normal, allowed action.
+const OVERLAP_TITLE = 'This overlaps another sick day';
+const OVERLAP_CONFIRM = 'Save anyway';
+const OVERLAP_CANCEL = 'Go back';
 
 /** The partial patch for an edit — only the keys whose value actually changed
  *  (LOG-06, D-19). An unchanged field is never sent. */
@@ -69,6 +76,10 @@ export function Log() {
   const { add, edit, remove } = useEntryMutations();
 
   const [deleteOpen, setDeleteOpen] = useState(false);
+  // The clashing episode held while the overlap warning is open, plus the form
+  // values to replay if the parent chooses "Save anyway" (D-23 / D-25).
+  const [overlapHit, setOverlapHit] = useState<Entry | null>(null);
+  const [pendingValues, setPendingValues] = useState<EntryFormValues | null>(null);
 
   const activeChildren = (children.data ?? []).filter(isActive);
   const parentList = parents.data ?? [];
@@ -95,7 +106,26 @@ export function Log() {
   const submitting = mode === 'edit' ? edit.isPending : add.isPending;
   const saveFailed = mode === 'edit' ? edit.isError : add.isError;
 
-  function submitCreate(values: EntryFormValues) {
+  function resetActiveMutation() {
+    if (mode === 'edit') edit.reset();
+    else add.reset();
+  }
+
+  function runMutation(values: EntryFormValues) {
+    if (mode === 'edit') {
+      if (!editingEntry) return;
+      edit.reset();
+      const patch = buildPatch(values, editingEntry);
+      if (Object.keys(patch).length === 0) {
+        navigate('/history');
+        return;
+      }
+      edit.mutate(
+        { id: editingEntry.id, patch },
+        { onSuccess: () => navigate('/history') },
+      );
+      return;
+    }
     add.reset();
     add.mutate(
       {
@@ -109,24 +139,47 @@ export function Log() {
     );
   }
 
-  function submitEdit(values: EntryFormValues) {
-    if (!editingEntry) return;
-    edit.reset();
-    const patch = buildPatch(values, editingEntry);
-    if (Object.keys(patch).length === 0) {
-      navigate('/history');
+  // The overlap check runs on both create and edit, after the form's schema
+  // parse and date rules, before any mutation (D-25). Its only input is the
+  // already-loaded entries list — no extra query.
+  function handleSubmit(values: EntryFormValues) {
+    const hit = findOverlap(
+      {
+        id: editingEntry?.id,
+        childId: values.childId,
+        startDate: values.startDate,
+        endDate: values.endDate,
+      },
+      entryList,
+    );
+    if (hit) {
+      resetActiveMutation();
+      setPendingValues(values);
+      setOverlapHit(hit);
       return;
     }
-    edit.mutate(
-      { id: editingEntry.id, patch },
-      { onSuccess: () => navigate('/history') },
-    );
+    runMutation(values);
   }
 
-  function handleSubmit(values: EntryFormValues) {
-    if (mode === 'edit') submitEdit(values);
-    else submitCreate(values);
+  function closeOverlap() {
+    resetActiveMutation();
+    setOverlapHit(null);
+    setPendingValues(null);
   }
+
+  function confirmOverlap() {
+    const values = pendingValues;
+    resetActiveMutation();
+    setOverlapHit(null);
+    setPendingValues(null);
+    if (values) runMutation(values);
+  }
+
+  const overlapBody = overlapHit
+    ? `${parentList.find((p) => p.id === overlapHit.parentId)?.displayName ?? 'The other parent'} already logged ${
+        (children.data ?? []).find((c) => c.id === overlapHit.childId)?.name ?? 'this child'
+      } for ${formatDateRange(overlapHit.startDate, overlapHit.endDate)}. If this is the same illness, go back and edit that one instead of adding a new sick day.`
+    : null;
 
   function openDelete() {
     remove.reset();
@@ -222,6 +275,17 @@ export function Log() {
         {remove.isError ? (
           <span className={styles.dialogError}>{DELETE_FAILED}</span>
         ) : null}
+      </Dialog>
+
+      <Dialog
+        open={overlapHit !== null}
+        title={OVERLAP_TITLE}
+        confirmLabel={OVERLAP_CONFIRM}
+        cancelLabel={OVERLAP_CANCEL}
+        onConfirm={confirmOverlap}
+        onCancel={closeOverlap}
+      >
+        {overlapBody}
       </Dialog>
     </main>
   );
