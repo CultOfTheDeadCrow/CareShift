@@ -25,21 +25,21 @@ Requirements for initial release. Each maps to a roadmap phase.
 
 ### Logging Sick Days
 
-- [ ] **LOG-01**: User can log a sick-day episode by choosing the child, the parent who stayed home, and a start and end date
-- [ ] **LOG-02**: A single-day episode is entered by setting start and end to the same date
-- [ ] **LOG-03**: Each calendar day in the episode's date range counts as one day toward the quota (no working-day, weekend, or holiday adjustment)
+- [x] **LOG-01**: User can log a sick-day episode by choosing the child, the parent who stayed home, and a start and end date
+- [x] **LOG-02**: A single-day episode is entered by setting start and end to the same date
+- [x] **LOG-03**: Each calendar day in the episode's date range counts as one day toward the quota (no working-day, weekend, or holiday adjustment)
 - [ ] **LOG-04**: User can pick past dates within the current calendar year, so days already taken this year can be backfilled
 - [ ] **LOG-05**: The app rejects an episode whose date range crosses a calendar-year boundary and tells the user to split it
 - [ ] **LOG-06**: User can edit any field of a logged episode
 - [ ] **LOG-07**: User can delete a logged episode
-- [ ] **LOG-08**: User can view the history of logged episodes, most recent first, filterable by child, by parent, and by year
+- [x] **LOG-08**: User can view the history of logged episodes, most recent first, filterable by child, by parent, and by year
 - [ ] **LOG-09**: When a new or edited episode overlaps an existing one for the same child, the app warns the user before saving
 - [ ] **LOG-10**: Quick-log — from the home screen the user can record a sick day in two taps, defaulting to today and the last-used child, and adjust details afterward
 
 ### Paperwork Status
 
-- [ ] **DOC-01**: Each episode carries a doctor's-note (Kinderkrankenschein / Muster 21) status: not needed / pending / received
-- [ ] **DOC-02**: Each episode carries an insurance-submission status: not submitted / submitted / reimbursed
+- [x] **DOC-01**: Each episode carries a doctor's-note (Kinderkrankenschein / Muster 21) status: not needed / pending / received
+- [x] **DOC-02**: Each episode carries an insurance-submission status: not submitted / submitted / reimbursed
 - [ ] **DOC-03**: User can update either status from the episode detail and from the history list
 
 ### Quota & Overview
@@ -132,18 +132,18 @@ Which phases cover which requirements. Populated during roadmap creation.
 | CHILD-03 | Phase 1 | Complete |
 | CHILD-04 | Phase 1 | Complete |
 | CHILD-05 | Phase 1 | Complete |
-| LOG-01 | Phase 2 | Pending |
-| LOG-02 | Phase 2 | Pending |
-| LOG-03 | Phase 2 | Pending |
+| LOG-01 | Phase 2 | Complete |
+| LOG-02 | Phase 2 | Complete |
+| LOG-03 | Phase 2 | Complete |
 | LOG-04 | Phase 2 | Pending |
 | LOG-05 | Phase 2 | Pending |
 | LOG-06 | Phase 2 | Pending |
 | LOG-07 | Phase 2 | Pending |
-| LOG-08 | Phase 2 | Pending |
+| LOG-08 | Phase 2 | Complete |
 | LOG-09 | Phase 2 | Pending |
 | LOG-10 | Phase 2 | Pending |
-| DOC-01 | Phase 2 | Pending |
-| DOC-02 | Phase 2 | Pending |
+| DOC-01 | Phase 2 | Complete |
+| DOC-02 | Phase 2 | Complete |
 | DOC-03 | Phase 2 | Pending |
 | QUOTA-01 | Phase 3 | Pending |
 | QUOTA-02 | Phase 3 | Pending |

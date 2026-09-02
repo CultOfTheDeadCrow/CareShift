@@ -3,16 +3,16 @@ gsd_state_version: 1.0
 current_phase: 02
 current_phase_name: Sick-Day Logging & Paperwork
 status: executing
-stopped_at: Phase 2 UI-SPEC approved
-last_updated: "2026-09-02T09:38:51.238Z"
-last_activity: 2026-08-29
-last_activity_desc: "verify-work 01: UAT partial — 3 passed, 5 blocked on follow-up infra plan"
-state_head: 326b056d732f8e86afde99272f0299e7d73d97da
+stopped_at: Completed 02-01-PLAN.md
+last_updated: "2026-09-02T10:31:00.275Z"
+last_activity: 2026-09-02
+last_activity_desc: Phase 02 execution started
+state_head: 44c5d9f4a82283160e0e3f42a189d2dc19495f10
 progress:
   total_phases: 4
   completed_phases: 0
   total_plans: 6
-  completed_plans: 3
+  completed_plans: 4
   percent: 0
 ---
 
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-08-27)
 
 **Core value:** At any moment, each parent can see how many Kinderkrankentage they have left — per child and against their per-parent cap — so they never unknowingly exceed the entitlement and can decide who claims a given sick day.
-**Current focus:** Phase 01 — Shared Household Account
+**Current focus:** Phase 02 — Sick-Day Logging & Paperwork
 
 ## Current Position
 
-Phase: 02 (Sick-Day Logging & Paperwork) — READY TO EXECUTE
-Plan: 3 of 3 executed + quick tasks 260829-sm8 (CR-01) + 260829-ueo (T-01-01)
-Status: CR-01 cleared. Security: 01-SECURITY.md verified, threats_open 0 (23 closed, 3 accepted-deferred to the infra plan: T-01-02/04/07). UAT 3/8 passed; 5 blocked on the follow-up infra plan (two phones + VPS + Cloudflare Pages). Phase stays human_needed until that plan runs + /gsd-verify-work 01 completes.
-Last activity: 2026-08-29 — /gsd-secure-phase 01: SECURED (T-01-01 rate-limiting fixed + verified live)
+Phase: 02 (Sick-Day Logging & Paperwork) — EXECUTING
+Plan: 2 of 3
+Status: Ready to execute
+Last activity: 2026-09-02 — Phase 02 execution started
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -61,6 +61,7 @@ Progress: [░░░░░░░░░░] 0%
 | Phase 01 P01 | 32min | 2 tasks | 25 files |
 | Phase 01 P02 | 15min | 3 tasks | 37 files |
 | Phase 01 P03 | 55min | 3 tasks | 32 files |
+| Phase 02 P01 | 50min | 3 tasks | 28 files |
 
 ## Accumulated Context
 
@@ -82,6 +83,11 @@ Recent decisions affecting current work:
 - [Phase 01]: Observed PocketBase duplicate-id error is HTTP 400 with data.id.code='validation_not_unique' (closes RESEARCH A3/A4); client-supplied 15-char id honoured verbatim — recorded in deploy/README.md
 - [Phase 01]: 01-03 Task 3 two-phone cross-device human-check DEFERRED (local-first) to the follow-up VPS/Cloudflare plan; Tasks 1-2 + Task 3 implementation + all automated verify ran in full against local PocketBase
 - [Phase 01]: PocketBase v0.40.1 ships settings.rateLimits.enabled = false; migration 1756400800 flips it on so the *:auth 2-req/3s limiter throttles brute-force. Verified live: failed-login burst went from 0x 429 to 13x 429.
+- [Phase 02]: Task 1 resolved Option A: entries start_date/end_date as PocketBase date columns, child/parent as relation (maxSelect 1, cascadeDelete false), status fields as plain text with the enum in zod only
+- [Phase 02]: 02-01: A1 RESOLVED live — the plain-object relation field form works in a v0.40.1 JS migration, no RelationField constructor fallback needed
+- [Phase 02]: 02-01: A2 RESOLVED live — a bare YYYY-MM-DD string round-trips a required PocketBase date column; no text-column fallback needed (deploy/README.md records it)
+- [Phase 02]: 02-01: entries.deleteRule is GRANTED (contrast children/parents/year_configs null); src/guards/entriesApiSurface.test.ts fences the delete call to the entries collection only
+- [Phase 02]: 02-01: verify-entries-collection.sh asserts unauthenticated GET-lockout as 'zero rows returned' — PocketBase applies a non-null listRule as a row filter (200 + empty items), same as children
 
 ### Pending Todos
 
@@ -115,9 +121,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-02 (resumed)
-Stopped at: Session resumed — Phase 2 CONTEXT + UI-SPEC ready, proceeding to plan Phase 2
-Resume file: .planning/phases/02-sick-day-logging-paperwork/02-UI-SPEC.md
+Last session: 2026-09-02T10:30:50.183Z
+Stopped at: Completed 02-01-PLAN.md
+Resume file: None
 
 Note: .planning/phases/01-shared-household-account/.continue-here.md is STALE (dated
 2026-08-29T12:30, pre-CR-01-fix). CR-01 was closed (commits 6fc98ae, 29b1227) and
