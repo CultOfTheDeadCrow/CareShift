@@ -1,0 +1,30 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: currentColor;
+  flex: none;
+}
+
+.attention {
+  color: var(--color-status-attention);
+  font-weight: var(--font-semibold);
+}
+
+.done {
+  color: var(--color-success-text);
+  font-weight: var(--font-semibold);
+}
+
+.muted {
+  color: var(--color-text-secondary);
+  font-weight: var(--font-regular);
+}

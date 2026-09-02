@@ -38,3 +38,13 @@
   flex-direction: column;
   border-top: var(--border-w) solid var(--color-border);
 }
+
+/* Inline failure copy inside a still-open confirm dialog (delete / overlap). */
+.dialogError {
+  display: block;
+  margin-top: var(--space-sm);
+  font-size: var(--text-label);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-label);
+  color: var(--color-destructive);
+}

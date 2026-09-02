@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
 import { todayYmd } from '../api/dates';
+import type { NoteStatus, SubmissionStatus } from '../hooks/useEntries';
 import type { Child } from '../hooks/useChildren';
 import type { Parent } from '../hooks/useParents';
 import { validateEntryDates } from '../lib/entryDates';
@@ -11,6 +12,7 @@ import { entryInput } from '../schemas/entry';
 import { Button } from './Button';
 import { ChildChips } from './ChildChips';
 import { ParentSegmented } from './ParentSegmented';
+import { StatusFields } from './StatusFields';
 import styles from './EntryForm.module.css';
 
 export type EntryFormMode = 'create' | 'edit';
@@ -23,12 +25,28 @@ export interface EntryFormValues {
    *  the start before the value leaves the form (LOG-02 / D-09). */
   endDate: string;
   comment: string;
+  /** Present only in edit mode (the create form does not collect status — D-11). */
+  noteStatus?: NoteStatus;
+  submissionStatus?: SubmissionStatus;
+}
+
+export interface EntryFormInitial {
+  childId: string;
+  parentId: string;
+  startDate: string;
+  endDate: string;
+  comment: string;
+  noteStatus: NoteStatus;
+  submissionStatus: SubmissionStatus;
 }
 
 export interface EntryFormProps {
   /** `'create'` (default) or `'edit'`. Edit mode does not enforce the
    *  current-year bound, so a past-year episode stays editable (D-10). */
   mode?: EntryFormMode;
+  /** Pre-fill for edit mode — every stored field (D-19: the edit form is the
+   *  detail view). */
+  initial?: EntryFormInitial;
   /** Active children only (D-08); an empty array shows the "add a child" state. */
   children: Child[];
   parents: Parent[];
@@ -36,6 +54,8 @@ export interface EntryFormProps {
   saveFailed: boolean;
   onSubmit: (values: EntryFormValues) => void;
   onCancel: () => void;
+  /** Edit mode only — opens the delete confirm dialog (owned by the route). */
+  onDelete?: () => void;
 }
 
 // UI-SPEC Copywriting Contract — verbatim.
@@ -71,18 +91,26 @@ function dateErrorMessage(error: EntryDateError): string {
 
 export function EntryForm({
   mode = 'create',
+  initial,
   children,
   parents,
   submitting,
   saveFailed,
   onSubmit,
   onCancel,
+  onDelete,
 }: EntryFormProps) {
-  const [childId, setChildId] = useState<string | null>(null);
-  const [parentId, setParentId] = useState<string | null>(null);
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [comment, setComment] = useState('');
+  const [childId, setChildId] = useState<string | null>(initial?.childId ?? null);
+  const [parentId, setParentId] = useState<string | null>(initial?.parentId ?? null);
+  const [startDate, setStartDate] = useState(initial?.startDate ?? '');
+  const [endDate, setEndDate] = useState(initial?.endDate ?? '');
+  const [comment, setComment] = useState(initial?.comment ?? '');
+  const [noteStatus, setNoteStatus] = useState<NoteStatus>(
+    initial?.noteStatus ?? 'pending',
+  );
+  const [submissionStatus, setSubmissionStatus] = useState<SubmissionStatus>(
+    initial?.submissionStatus ?? 'not_submitted',
+  );
   const [childError, setChildError] = useState<string | null>(null);
   const [parentError, setParentError] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
@@ -91,11 +119,13 @@ export function EntryForm({
   const dateErrorId = useId();
 
   // Create mode bounds both native pickers to the current calendar year (D-10).
-  // The min/max attribute is advisory on some mobile browsers — validateEntryDates
-  // below is the real gate.
-  const currentYear = todayYmd().slice(0, 4);
-  const yearStart = `${currentYear}-01-01`;
-  const yearEnd = `${currentYear}-12-31`;
+  // Edit mode of a past-year episode uses that episode's own year so it stays
+  // reachable. The min/max attribute is advisory on some mobile browsers —
+  // validateEntryDates below is the real gate.
+  const boundYear =
+    mode === 'edit' && initial ? initial.startDate.slice(0, 4) : todayYmd().slice(0, 4);
+  const yearStart = `${boundYear}-01-01`;
+  const yearEnd = `${boundYear}-12-31`;
 
   if (mode === 'create' && children.length === 0) {
     return (
@@ -166,6 +196,7 @@ export function EntryForm({
       startDate: parsed.data.startDate,
       endDate: resolvedEnd,
       comment: parsed.data.comment ?? '',
+      ...(mode === 'edit' ? { noteStatus, submissionStatus } : {}),
     });
   }
 
@@ -208,8 +239,8 @@ export function EntryForm({
             type="date"
             className={styles.dateInput}
             value={startDate}
-            min={mode === 'create' ? yearStart : undefined}
-            max={mode === 'create' ? yearEnd : undefined}
+            min={yearStart}
+            max={yearEnd}
             disabled={submitting}
             aria-describedby={dateError ? dateErrorId : undefined}
             onChange={(event) => {
@@ -225,8 +256,8 @@ export function EntryForm({
             type="date"
             className={styles.dateInput}
             value={endDate}
-            min={mode === 'create' ? startDate || yearStart : startDate || undefined}
-            max={mode === 'create' ? yearEnd : undefined}
+            min={startDate || yearStart}
+            max={yearEnd}
             disabled={submitting}
             aria-describedby={dateError ? dateErrorId : undefined}
             onChange={(event) => {
@@ -243,6 +274,16 @@ export function EntryForm({
           </p>
         ) : null}
       </div>
+
+      {mode === 'edit' ? (
+        <StatusFields
+          noteStatus={noteStatus}
+          submissionStatus={submissionStatus}
+          disabled={submitting}
+          onNoteChange={setNoteStatus}
+          onSubmissionChange={setSubmissionStatus}
+        />
+      ) : null}
 
       <label className={styles.field}>
         <span className={styles.label}>Note (optional)</span>
@@ -283,6 +324,20 @@ export function EntryForm({
           {submitLabel}
         </Button>
       </div>
+
+      {mode === 'edit' && onDelete ? (
+        <div className={styles.deleteSection}>
+          <Button
+            type="button"
+            variant="destructive"
+            fullWidth
+            onClick={onDelete}
+            disabled={submitting}
+          >
+            Delete episode
+          </Button>
+        </div>
+      ) : null}
     </form>
   );
 }
