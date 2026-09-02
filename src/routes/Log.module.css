@@ -39,6 +39,19 @@
   border-top: var(--border-w) solid var(--color-border);
 }
 
+/* Quick-log landing confirmation (D-13) — white card, success text, one-shot,
+   dismissed on the next interaction (mirrors the Phase 1 "Password updated"
+   banner). */
+.savedNotice {
+  padding: var(--space-md);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  border: var(--border-w) solid var(--color-border);
+  font-size: var(--text-label);
+  line-height: var(--leading-label);
+  color: var(--color-success-text);
+}
+
 /* Inline failure copy inside a still-open confirm dialog (delete / overlap). */
 .dialogError {
   display: block;
