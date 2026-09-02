@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { todayYmd } from '../api/dates';
@@ -9,7 +10,7 @@ import { SkeletonRow } from '../components/SkeletonRow';
 import { StatusBadge } from '../components/StatusBadge';
 import { StatusSheet } from '../components/StatusSheet';
 import { useChildren } from '../hooks/useChildren';
-import { useEntries, useEntryMutations } from '../hooks/useEntries';
+import { entriesQueryKey, useEntries, useEntryMutations } from '../hooks/useEntries';
 import type { Entry, NoteStatus, SubmissionStatus } from '../hooks/useEntries';
 import { useParents } from '../hooks/useParents';
 import { isActive } from '../lib/childDisplay';
@@ -55,6 +56,7 @@ const MIDDLE_DOT = '·';
  */
 export function History() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const entries = useEntries();
   const { edit } = useEntryMutations();
   const { data: children = [] } = useChildren();
@@ -107,6 +109,27 @@ export function History() {
     }));
   }
 
+  function clearOverride(entryId: string, key: keyof StatusOverride) {
+    setOverrides((current) => {
+      if (!current[entryId]) return current;
+      const next = { ...current[entryId] };
+      delete next[key];
+      const map = { ...current };
+      if (Object.keys(next).length === 0) delete map[entryId];
+      else map[entryId] = next;
+      return map;
+    });
+  }
+
+  // On a confirmed write, patch the single changed key straight into the cached
+  // row so the optimistic override can be dropped without a flash of the stale
+  // value; the hook's own invalidate still refetches behind this.
+  function applyToCache(entryId: string, patch: StatusOverride) {
+    queryClient.setQueryData<Entry[]>(entriesQueryKey, (old) =>
+      old?.map((row) => (row.id === entryId ? { ...row, ...patch } : row)),
+    );
+  }
+
   function changeNote(entry: Entry, value: NoteStatus) {
     const previous = effective(entry).noteStatus;
     // A repeat tap on the already-selected radio is a no-op — no mutation, so it
@@ -116,7 +139,13 @@ export function History() {
     setOverride(entry.id, { noteStatus: value });
     edit.mutate(
       { id: entry.id, patch: { noteStatus: value } },
-      { onError: () => setOverride(entry.id, { noteStatus: previous }) },
+      {
+        onSuccess: () => {
+          applyToCache(entry.id, { noteStatus: value });
+          clearOverride(entry.id, 'noteStatus');
+        },
+        onError: () => setOverride(entry.id, { noteStatus: previous }),
+      },
     );
   }
 
@@ -127,7 +156,13 @@ export function History() {
     setOverride(entry.id, { submissionStatus: value });
     edit.mutate(
       { id: entry.id, patch: { submissionStatus: value } },
-      { onError: () => setOverride(entry.id, { submissionStatus: previous }) },
+      {
+        onSuccess: () => {
+          applyToCache(entry.id, { submissionStatus: value });
+          clearOverride(entry.id, 'submissionStatus');
+        },
+        onError: () => setOverride(entry.id, { submissionStatus: previous }),
+      },
     );
   }
 
