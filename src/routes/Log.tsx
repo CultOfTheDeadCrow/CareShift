@@ -1,11 +1,12 @@
-import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { Dialog } from '../components/Dialog';
 import { EntryForm } from '../components/EntryForm';
 import type {
   EntryFormInitial,
   EntryFormMode,
+  EntryFormPrefill,
   EntryFormValues,
 } from '../components/EntryForm';
 import { ErrorCard } from '../components/ErrorCard';
@@ -18,10 +19,14 @@ import { useParents } from '../hooks/useParents';
 import { isActive } from '../lib/childDisplay';
 import { formatDateRange } from '../lib/entryDisplay';
 import { findOverlap } from '../lib/entryOverlap';
+import { getLastUsed, setLastUsed } from '../platform/prefs';
 import type { EntryPatch } from '../schemas/entry';
 import styles from './Log.module.css';
 
 const LOAD_FAILED = "Couldn't load the form. Check your connection, then retry.";
+
+// UI-SPEC Copywriting Contract — verbatim (quick-log landing confirmation, D-13).
+const SAVED_NOTICE = 'Sick day saved. Adjust the dates, status or add a note below.';
 
 // UI-SPEC Copywriting Contract — verbatim (delete confirm dialog, D-21).
 const DELETE_TITLE = 'Delete this sick day?';
@@ -66,9 +71,32 @@ function buildPatch(values: EntryFormValues, entry: Entry): EntryPatch {
  */
 export function Log() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
   const editId = params.get('id');
   const mode: EntryFormMode = editId ? 'edit' : 'create';
+
+  // The quick-log landing banner (D-13). The flag rides the replacing navigation
+  // in `location.state` (RESEARCH A5); it is derived, not stored, so picking it
+  // up needs no setState-in-effect — the quick-log save keeps this same <Log>
+  // mounted and only changes the route search. It is dismissed on the next
+  // interaction, mirroring the Phase 1 "Password updated" banner.
+  const [noticeDismissed, setNoticeDismissed] = useState(false);
+  const justSaved = Boolean(
+    (location.state as { justSaved?: boolean } | null)?.justSaved,
+  );
+  const savedNotice = justSaved && !noticeDismissed && Boolean(editId);
+
+  useEffect(() => {
+    if (!savedNotice) return;
+    const dismiss = () => setNoticeDismissed(true);
+    window.addEventListener('pointerdown', dismiss, { once: true });
+    window.addEventListener('keydown', dismiss, { once: true });
+    return () => {
+      window.removeEventListener('pointerdown', dismiss);
+      window.removeEventListener('keydown', dismiss);
+    };
+  }, [savedNotice]);
 
   const children = useChildren();
   const parents = useParents();
@@ -135,7 +163,18 @@ export function Log() {
         endDate: values.endDate === '' ? undefined : values.endDate,
         comment: values.comment === '' ? undefined : values.comment,
       },
-      { onSuccess: () => navigate('/history') },
+      {
+        onSuccess: (created) => {
+          // Record the actual saved child + parent for the next quick-log, then
+          // land on that episode's edit view (history entry replaced, so back
+          // returns to the origin screen) with the saved-confirmation banner.
+          setLastUsed(values.childId, values.parentId);
+          navigate(`/log?id=${created.id}`, {
+            replace: true,
+            state: { justSaved: true },
+          });
+        },
+      },
     );
   }
 
@@ -212,6 +251,27 @@ export function Log() {
     (children.data ?? []).find((child) => child.id === editingEntry?.childId)
       ?.name ?? 'this child';
 
+  // Create-mode last-used prefill (LOG-10 / D-14). Each cached id is only used
+  // when it is still valid — the child must still be in the ACTIVE list, the
+  // parent must still be one of the two — otherwise it yields no pre-selection.
+  const createPrefill: EntryFormPrefill | undefined =
+    mode === 'create'
+      ? (() => {
+          const cached = getLastUsed();
+          const childId =
+            cached.childId &&
+            activeChildren.some((child) => child.id === cached.childId)
+              ? cached.childId
+              : undefined;
+          const parentId =
+            cached.parentId &&
+            parentList.some((parent) => parent.id === cached.parentId)
+              ? cached.parentId
+              : undefined;
+          return { childId, parentId };
+        })()
+      : undefined;
+
   return (
     <main className={styles.screen}>
       <header className={styles.header}>
@@ -243,18 +303,26 @@ export function Log() {
           {LOAD_FAILED}
         </ErrorCard>
       ) : (
-        <EntryForm
-          key={editId ?? 'create'}
-          mode={mode}
-          initial={editInitial}
-          children={mode === 'edit' ? children.data ?? [] : activeChildren}
-          parents={parentList}
-          submitting={submitting}
-          saveFailed={saveFailed}
-          onSubmit={handleSubmit}
-          onCancel={() => navigate(-1)}
-          onDelete={mode === 'edit' ? openDelete : undefined}
-        />
+        <>
+          {savedNotice ? (
+            <p className={styles.savedNotice} role="status">
+              {SAVED_NOTICE}
+            </p>
+          ) : null}
+          <EntryForm
+            key={editId ?? 'create'}
+            mode={mode}
+            initial={editInitial}
+            prefill={createPrefill}
+            children={mode === 'edit' ? children.data ?? [] : activeChildren}
+            parents={parentList}
+            submitting={submitting}
+            saveFailed={saveFailed}
+            onSubmit={handleSubmit}
+            onCancel={() => navigate(-1)}
+            onDelete={mode === 'edit' ? openDelete : undefined}
+          />
+        </>
       )}
 
       <Dialog

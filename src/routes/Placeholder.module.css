@@ -28,3 +28,8 @@
   font-weight: var(--font-semibold);
   color: var(--color-accent);
 }
+
+/* Quick-log primary action (Overview only) — stretches in the centered column. */
+.cta {
+  align-self: stretch;
+}

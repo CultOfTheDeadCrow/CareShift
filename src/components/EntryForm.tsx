@@ -40,6 +40,15 @@ export interface EntryFormInitial {
   submissionStatus: SubmissionStatus;
 }
 
+/** Create-mode pre-selection from the per-device last-used cache (LOG-10 / D-14).
+ *  Each id is only passed in when it is still valid (active child / real parent);
+ *  the parent still sees and can change every pre-selected control before saving,
+ *  and the form is fully usable with nothing supplied. */
+export interface EntryFormPrefill {
+  childId?: string;
+  parentId?: string;
+}
+
 export interface EntryFormProps {
   /** `'create'` (default) or `'edit'`. Edit mode does not enforce the
    *  current-year bound, so a past-year episode stays editable (D-10). */
@@ -47,6 +56,9 @@ export interface EntryFormProps {
   /** Pre-fill for edit mode — every stored field (D-19: the edit form is the
    *  detail view). */
   initial?: EntryFormInitial;
+  /** Create-mode only — last-used child / parent pre-selection (D-14). Ignored
+   *  when `initial` is present. */
+  prefill?: EntryFormPrefill;
   /** Active children only (D-08); an empty array shows the "add a child" state. */
   children: Child[];
   parents: Parent[];
@@ -92,6 +104,7 @@ function dateErrorMessage(error: EntryDateError): string {
 export function EntryForm({
   mode = 'create',
   initial,
+  prefill,
   children,
   parents,
   submitting,
@@ -100,9 +113,17 @@ export function EntryForm({
   onCancel,
   onDelete,
 }: EntryFormProps) {
-  const [childId, setChildId] = useState<string | null>(initial?.childId ?? null);
-  const [parentId, setParentId] = useState<string | null>(initial?.parentId ?? null);
-  const [startDate, setStartDate] = useState(initial?.startDate ?? '');
+  const [childId, setChildId] = useState<string | null>(
+    initial?.childId ?? prefill?.childId ?? null,
+  );
+  const [parentId, setParentId] = useState<string | null>(
+    initial?.parentId ?? prefill?.parentId ?? null,
+  );
+  // Create mode defaults the first day to today as a single day (LOG-10 / D-13);
+  // edit mode pre-fills the stored value.
+  const [startDate, setStartDate] = useState(
+    initial?.startDate ?? (mode === 'create' ? todayYmd() : ''),
+  );
   const [endDate, setEndDate] = useState(initial?.endDate ?? '');
   const [comment, setComment] = useState(initial?.comment ?? '');
   const [noteStatus, setNoteStatus] = useState<NoteStatus>(
