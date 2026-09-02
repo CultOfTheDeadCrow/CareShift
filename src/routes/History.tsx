@@ -29,9 +29,14 @@ const NO_MATCH = 'No sick days match these filters.';
 const CLEAR_FILTERS = 'Clear filters';
 const STATUS_UPDATE_FAILED =
   "Couldn't update the status. Check your connection and try again.";
+const ALL_CHILDREN = 'All children';
+const ALL_PARENTS = 'All parents';
+const UNKNOWN_CHILD = 'Unknown child';
+const UNKNOWN_PARENT = 'Unknown';
+const MIDDLE_DOT = '·';
 
 /** Per-episode optimistic status while an inline write is in flight or has just
- *  failed. Empty once the ['entries'] refetch catches up. */
+ *  failed. Empty once the write is confirmed / the ['entries'] refetch catches up. */
 type StatusOverride = { noteStatus?: NoteStatus; submissionStatus?: SubmissionStatus };
 
 function noteBadgeLabel(value: NoteStatus): string {
@@ -41,18 +46,14 @@ function noteBadgeLabel(value: NoteStatus): string {
 function submissionBadgeLabel(value: SubmissionStatus): string {
   return SUBMISSION_OPTIONS.find((option) => option.value === value)?.badgeLabel ?? '';
 }
-const ALL_CHILDREN = 'All children';
-const ALL_PARENTS = 'All parents';
-const UNKNOWN_CHILD = 'Unknown child';
-const UNKNOWN_PARENT = 'Unknown';
-const MIDDLE_DOT = '·';
 
 /**
  * The History list (LOG-08) — flat, newest episode first, in the exact order
  * `listEntries` returned (server sort `-start_date,id`, never re-sorted here).
  * Three always-visible filter controls (child / parent / year, D-18) narrow the
  * loaded list through the pure `filterEntries` helper; filtering never reorders.
- * Status badges and the inline status sheet are added in the next task.
+ * Each row is a link into the `/log` edit view (D-19) plus a badge meta-row that
+ * opens the inline `StatusSheet` (D-20 / DOC-03) — two sibling tap zones.
  */
 export function History() {
   const navigate = useNavigate();
