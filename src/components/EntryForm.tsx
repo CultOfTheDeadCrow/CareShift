@@ -1,26 +1,34 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 
 import { todayYmd } from '../api/dates';
 import type { Child } from '../hooks/useChildren';
 import type { Parent } from '../hooks/useParents';
+import { validateEntryDates } from '../lib/entryDates';
+import type { EntryDateError } from '../lib/entryDates';
 import { entryInput } from '../schemas/entry';
 import { Button } from './Button';
 import { ChildChips } from './ChildChips';
 import { ParentSegmented } from './ParentSegmented';
 import styles from './EntryForm.module.css';
 
+export type EntryFormMode = 'create' | 'edit';
+
 export interface EntryFormValues {
   childId: string;
   parentId: string;
   startDate: string;
-  /** "" means "single day" — the caller/api mirrors it onto startDate. */
+  /** Always a concrete "YYYY-MM-DD" — an empty last-day field is mirrored onto
+   *  the start before the value leaves the form (LOG-02 / D-09). */
   endDate: string;
   comment: string;
 }
 
 export interface EntryFormProps {
+  /** `'create'` (default) or `'edit'`. Edit mode does not enforce the
+   *  current-year bound, so a past-year episode stays editable (D-10). */
+  mode?: EntryFormMode;
   /** Active children only (D-08); an empty array shows the "add a child" state. */
   children: Child[];
   parents: Parent[];
@@ -36,13 +44,33 @@ const PARENT_REQUIRED = 'Choose who stayed home.';
 const START_REQUIRED = 'Add the first day.';
 const SAVE_FAILED = "Couldn't save. Check your connection and try again.";
 const END_HELPER = 'Leave empty for a single day.';
+const CROSS_YEAR =
+  "A sick day can't run across two calendar years. Log one ending 31 December " +
+  'and a new one starting 1 January.';
+const END_BEFORE_START = "The last day can't be before the first day.";
 const DISCLAIMER =
   'Every day from the first to the last counts as one sick day — weekends and ' +
   "public holidays included. This may be stricter than your legal entitlement. " +
   "CareShift tracks days, it doesn't give legal or medical advice.";
 const NO_CHILDREN = 'Add a child before you log a sick day.';
 
+function outsideCurrentYear(year: string): string {
+  return `New sick days must fall within ${year}. To change an older one, open it from History.`;
+}
+
+function dateErrorMessage(error: EntryDateError): string {
+  switch (error.code) {
+    case 'end_before_start':
+      return END_BEFORE_START;
+    case 'cross_year':
+      return CROSS_YEAR;
+    case 'outside_current_year':
+      return outsideCurrentYear(error.year);
+  }
+}
+
 export function EntryForm({
+  mode = 'create',
   children,
   parents,
   submitting,
@@ -58,11 +86,18 @@ export function EntryForm({
   const [childError, setChildError] = useState<string | null>(null);
   const [parentError, setParentError] = useState<string | null>(null);
   const [startError, setStartError] = useState<string | null>(null);
+  const [dateError, setDateError] = useState<string | null>(null);
 
-  const yearStart = `${todayYmd().slice(0, 4)}-01-01`;
-  const yearEnd = `${todayYmd().slice(0, 4)}-12-31`;
+  const dateErrorId = useId();
 
-  if (children.length === 0) {
+  // Create mode bounds both native pickers to the current calendar year (D-10).
+  // The min/max attribute is advisory on some mobile browsers — validateEntryDates
+  // below is the real gate.
+  const currentYear = todayYmd().slice(0, 4);
+  const yearStart = `${currentYear}-01-01`;
+  const yearEnd = `${currentYear}-12-31`;
+
+  if (mode === 'create' && children.length === 0) {
     return (
       <div className={styles.emptyState}>
         <p className={styles.emptyBody}>{NO_CHILDREN}</p>
@@ -77,12 +112,19 @@ export function EntryForm({
     event.preventDefault();
     if (submitting) return;
 
+    // Mirror an empty last-day field onto the start BEFORE both the schema parse
+    // and the date rules — this is the single-day path (LOG-02 / D-09) and it is
+    // what keeps a lone 31 December from ever tripping the year rules.
+    const trimmedStart = startDate.trim();
+    const trimmedEnd = endDate.trim();
+    const effectiveEnd = trimmedEnd === '' ? trimmedStart : trimmedEnd;
+
     const trimmedComment = comment.trim();
     const parsed = entryInput.safeParse({
       childId: childId ?? '',
       parentId: parentId ?? '',
-      startDate,
-      endDate: endDate.trim() === '' ? undefined : endDate.trim(),
+      startDate: trimmedStart,
+      endDate: effectiveEnd === '' ? undefined : effectiveEnd,
       comment: trimmedComment === '' ? undefined : trimmedComment,
     });
 
@@ -98,20 +140,36 @@ export function EntryForm({
       setChildError(nextChild);
       setParentError(nextParent);
       setStartError(nextStart);
+      setDateError(null);
+      return;
+    }
+
+    const resolvedEnd = parsed.data.endDate ?? parsed.data.startDate;
+    const invalid = validateEntryDates(parsed.data.startDate, resolvedEnd, {
+      enforceCurrentYear: mode === 'create',
+    });
+    if (invalid) {
+      setChildError(null);
+      setParentError(null);
+      setStartError(null);
+      setDateError(dateErrorMessage(invalid));
       return;
     }
 
     setChildError(null);
     setParentError(null);
     setStartError(null);
+    setDateError(null);
     onSubmit({
       childId: parsed.data.childId,
       parentId: parsed.data.parentId,
       startDate: parsed.data.startDate,
-      endDate: parsed.data.endDate ?? '',
+      endDate: resolvedEnd,
       comment: parsed.data.comment ?? '',
     });
   }
+
+  const submitLabel = mode === 'edit' ? 'Save changes' : 'Save sick day';
 
   return (
     <form className={styles.form} onSubmit={handleSubmit} noValidate>
@@ -150,12 +208,14 @@ export function EntryForm({
             type="date"
             className={styles.dateInput}
             value={startDate}
-            min={yearStart}
-            max={yearEnd}
+            min={mode === 'create' ? yearStart : undefined}
+            max={mode === 'create' ? yearEnd : undefined}
             disabled={submitting}
+            aria-describedby={dateError ? dateErrorId : undefined}
             onChange={(event) => {
               setStartDate(event.target.value);
               setStartError(null);
+              setDateError(null);
             }}
           />
         </label>
@@ -165,14 +225,23 @@ export function EntryForm({
             type="date"
             className={styles.dateInput}
             value={endDate}
-            min={startDate || yearStart}
-            max={yearEnd}
+            min={mode === 'create' ? startDate || yearStart : startDate || undefined}
+            max={mode === 'create' ? yearEnd : undefined}
             disabled={submitting}
-            onChange={(event) => setEndDate(event.target.value)}
+            aria-describedby={dateError ? dateErrorId : undefined}
+            onChange={(event) => {
+              setEndDate(event.target.value);
+              setDateError(null);
+            }}
           />
           <span className={styles.helper}>{END_HELPER}</span>
         </label>
         {startError ? <p className={styles.error}>{startError}</p> : null}
+        {dateError ? (
+          <p className={styles.error} id={dateErrorId}>
+            {dateError}
+          </p>
+        ) : null}
       </div>
 
       <label className={styles.field}>
@@ -211,7 +280,7 @@ export function EntryForm({
           inFlight={submitting}
           inFlightLabel="Saving…"
         >
-          Save sick day
+          {submitLabel}
         </Button>
       </div>
     </form>
