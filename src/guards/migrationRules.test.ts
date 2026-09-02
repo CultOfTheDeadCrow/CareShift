@@ -42,13 +42,14 @@ function collectionCreatingMigrations(): { file: string; code: string }[] {
 }
 
 describe('every collection migration assigns all five API rules (T-01-13)', () => {
-  it('finds at least the three Phase 1 collection migrations', () => {
+  it('finds the Phase 1 collection migrations plus the Phase 2 entries migration', () => {
     const names = collectionCreatingMigrations().map((e) => e.file);
     expect(names).toEqual(
       expect.arrayContaining([
         '1756400100_create_children.js',
         '1756400200_create_parents.js',
         '1756400300_create_year_configs.js',
+        '1756400900_create_entries.js',
       ]),
     );
   });
