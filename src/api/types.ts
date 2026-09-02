@@ -19,6 +19,35 @@ export interface Parent {
   displayName: string;
 }
 
+/** Doctor's-note status for an episode (DOC-01). Stored as text; the enum is
+ * enforced only in src/schemas/entry.ts so a 4th state is a schema edit, not a
+ * migration (D-03). */
+export type NoteStatus = 'not_needed' | 'pending' | 'received';
+
+/** Insurance/employer submission status for an episode (DOC-02). Same storage
+ * and enforcement rule as NoteStatus. */
+export type SubmissionStatus = 'not_submitted' | 'submitted' | 'reimbursed';
+
+/**
+ * One sick-day episode (LOG-01). `childId` / `parentId` are plain relation id
+ * strings — the relations are never `expand`-ed, so no SDK collection metadata
+ * crosses this boundary (D-04). Both dates are "YYYY-MM-DD" and never "" (the
+ * columns are required; createEntry mirrors an empty end onto the start).
+ */
+export interface Entry {
+  id: string;
+  childId: string;
+  parentId: string;
+  startDate: string;
+  endDate: string;
+  noteStatus: NoteStatus;
+  submissionStatus: SubmissionStatus;
+  /** The optional note ("" -> null, per the map.ts convention). */
+  comment: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface YearConfig {
   id: string;
   year: number;

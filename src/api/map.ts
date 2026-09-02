@@ -1,7 +1,14 @@
 // The single place a raw PocketBase record becomes an app-owned DTO (D-04).
 // One mapper per type: camel-cases the columns, drops the SDK collection
 // metadata, and normalises the date columns.
-import type { Child, Parent, YearConfig } from './types';
+import type {
+  Child,
+  Entry,
+  NoteStatus,
+  Parent,
+  SubmissionStatus,
+  YearConfig,
+} from './types';
 
 type Recordish = Record<string, unknown>;
 
@@ -32,6 +39,29 @@ export function mapChildRecord(record: Recordish): Child {
     name: str(record.name),
     birthDate: nullableYmd(record.birth_date),
     archivedAt: nullableYmd(record.archived_at),
+    createdAt: str(record.created),
+    updatedAt: str(record.updated),
+  };
+}
+
+/**
+ * A raw `entries` record → the app-owned Entry DTO. `child` / `parent` come
+ * back as plain relation id strings (the queries never `expand`). The two
+ * `date` columns are stripped to their "YYYY-MM-DD" prefix by nullableYmd; they
+ * are required, so `?? ''` is only a defensive fallback. `comment` normalises
+ * "" to null the way the child mappers normalise absent values.
+ */
+export function mapEntryRecord(record: Recordish): Entry {
+  const comment = str(record.comment);
+  return {
+    id: str(record.id),
+    childId: str(record.child),
+    parentId: str(record.parent),
+    startDate: nullableYmd(record.start_date) ?? '',
+    endDate: nullableYmd(record.end_date) ?? '',
+    noteStatus: str(record.note_status) as NoteStatus,
+    submissionStatus: str(record.submission_status) as SubmissionStatus,
+    comment: comment === '' ? null : comment,
     createdAt: str(record.created),
     updatedAt: str(record.updated),
   };
