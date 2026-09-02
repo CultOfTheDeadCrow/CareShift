@@ -62,6 +62,14 @@
   --color-focus-ring: rgba(31, 111, 235, 0.4);
   --color-success-text: #1f7a43;
 
+  /*
+   * Phase 2 — the only new token (02-UI-SPEC.md "Color"). The "you owe an
+   * action" status: doctor's note = pending, submission = not submitted.
+   * #9A5B00 is 5.9:1 on #FFFFFF — passes WCAG AA for normal text. Used only for
+   * the 8px status-badge dot and the 14px/600 badge label; nothing else.
+   */
+  --color-status-attention: #9a5b00;
+
   /* --- Derived presentational tokens (not spacing, not type) --- */
   --radius-sm: 6px;
   --radius-md: 10px;
