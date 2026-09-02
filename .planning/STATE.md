@@ -3,11 +3,11 @@ gsd_state_version: 1.0
 current_phase: 01
 current_phase_name: Shared Household Account
 status: executing
-stopped_at: Phase 2 context gathered
-last_updated: "2026-08-29T20:36:29.985Z"
+stopped_at: Phase 2 UI-SPEC approved
+last_updated: "2026-08-29T20:52:06.511Z"
 last_activity: 2026-08-29
 last_activity_desc: "verify-work 01: UAT partial — 3 passed, 5 blocked on follow-up infra plan"
-state_head: 1f99063c3fb5fb6a34dc8e8ddd8f5c00dbfcba1d
+state_head: 62e3c00d72a209fd543e3e89859c7e74a6c4d8ea
 progress:
   total_phases: 4
   completed_phases: 0
@@ -115,6 +115,11 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-08-29T20:36:29.958Z
-Stopped at: Phase 2 context gathered
-Resume file: .planning/phases/02-sick-day-logging-paperwork/02-CONTEXT.md
+Last session: 2026-09-02 (resumed)
+Stopped at: Session resumed — Phase 2 CONTEXT + UI-SPEC ready, proceeding to plan Phase 2
+Resume file: .planning/phases/02-sick-day-logging-paperwork/02-UI-SPEC.md
+
+Note: .planning/phases/01-shared-household-account/.continue-here.md is STALE (dated
+2026-08-29T12:30, pre-CR-01-fix). CR-01 was closed (commits 6fc98ae, 29b1227) and
+/gsd-secure-phase 01 ran SECURED afterward. Phase 01 remaining work = follow-up infra
+plan only (VPS + Cloudflare Pages + two-phone UAT).
