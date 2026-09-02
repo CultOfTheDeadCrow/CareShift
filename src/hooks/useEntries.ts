@@ -17,9 +17,9 @@ import type { Entry } from '../api/types';
 import type { EntryInput, EntryPatch } from '../schemas/entry';
 
 // Re-exported so screens and components depend only on this hook module for
-// both data and the DTO type (D-04 layering — screens never reach into
+// both data and the DTO types (D-04 layering — screens never reach into
 // src/api/).
-export type { Entry } from '../api/types';
+export type { Entry, NoteStatus, SubmissionStatus } from '../api/types';
 
 export const entriesQueryKey = ['entries'] as const;
 
