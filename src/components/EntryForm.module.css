@@ -92,6 +92,14 @@
   gap: var(--space-sm);
 }
 
+/* Separated destructive action — an xl gap below the Save pair plus a hairline
+   rule so "Delete episode" reads as a distinct, deliberate step (D-21). */
+.deleteSection {
+  margin-top: var(--space-md);
+  padding-top: var(--space-lg);
+  border-top: var(--border-w) solid var(--color-border);
+}
+
 .emptyState {
   display: flex;
   flex-direction: column;
