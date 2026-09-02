@@ -81,7 +81,7 @@ Plans:
   4. Any field of a logged episode can be edited, an episode can be deleted, and the history list shows episodes newest-first with filters by child, by parent and by year.
   5. Each episode's doctor's-note status (not needed / pending / received) and submission status (not submitted / submitted / reimbursed) can be set and changed from both the episode detail and the history list.
 
-**Plans**: 1/3 plans executed
+**Plans**: 2/3 plans executed
 
 Plans:
 **Wave 1**
@@ -90,7 +90,7 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 02-02-PLAN.md — The `/log` lifecycle: cross-year and range validation, edit mode as the detail view, both paperwork statuses, the same-child overlap warning, and hard delete behind a confirm dialog
+- [x] 02-02-PLAN.md — The `/log` lifecycle: cross-year and range validation, edit mode as the detail view, both paperwork statuses, the same-child overlap warning, and hard delete behind a confirm dialog
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
@@ -171,7 +171,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Shared Household Account | 3/3 | In Progress|  |
-| 2. Sick-Day Logging & Paperwork | 1/3 | In Progress|  |
+| 2. Sick-Day Logging & Paperwork | 2/3 | In Progress|  |
 | 3. Quota Overview, Limits & Alerts | 0/TBD | Not started | - |
 | 4. Home-Screen App, Offline Viewing & Year Summary | 0/TBD | Not started | - |
 
