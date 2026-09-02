@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { mapChildRecord, mapParentRecord, mapYearConfigRecord } from './map';
+import {
+  mapChildRecord,
+  mapEntryRecord,
+  mapParentRecord,
+  mapYearConfigRecord,
+} from './map';
 
 // A raw PocketBase record carries collection metadata (collectionId,
 // collectionName) and snake_case columns; the `date` field type returns a full
@@ -61,6 +66,53 @@ describe('mapParentRecord', () => {
       updated: 'u',
     });
     expect(parent).toEqual({ id: 'parent000000001', displayName: 'Parent 1' });
+  });
+});
+
+describe('mapEntryRecord', () => {
+  const rawEntry = {
+    collectionId: 'pbc_3165375535',
+    collectionName: 'entries',
+    id: 'entry0000000001',
+    child: 'child000000001',
+    parent: 'parent000000001',
+    start_date: '2026-03-04 00:00:00.000Z',
+    end_date: '2026-03-06 00:00:00.000Z',
+    note_status: 'pending',
+    submission_status: 'not_submitted',
+    comment: 'sniffles',
+    created: '2026-09-02 12:00:00.000Z',
+    updated: '2026-09-02 12:30:00.000Z',
+  };
+
+  it('strips the datetime suffix off both date columns to bare "YYYY-MM-DD"', () => {
+    const entry = mapEntryRecord(rawEntry);
+    expect(entry.startDate).toBe('2026-03-04');
+    expect(entry.endDate).toBe('2026-03-06');
+  });
+
+  it('keeps the relation ids, statuses and comment; normalises an empty comment to null', () => {
+    expect(mapEntryRecord(rawEntry)).toEqual({
+      id: 'entry0000000001',
+      childId: 'child000000001',
+      parentId: 'parent000000001',
+      startDate: '2026-03-04',
+      endDate: '2026-03-06',
+      noteStatus: 'pending',
+      submissionStatus: 'not_submitted',
+      comment: 'sniffles',
+      createdAt: '2026-09-02 12:00:00.000Z',
+      updatedAt: '2026-09-02 12:30:00.000Z',
+    });
+    expect(mapEntryRecord({ ...rawEntry, comment: '' }).comment).toBeNull();
+  });
+
+  it('never leaks the SDK collection metadata or snake_case keys', () => {
+    const entry = mapEntryRecord(rawEntry) as unknown as Record<string, unknown>;
+    expect('collectionId' in entry).toBe(false);
+    expect('collectionName' in entry).toBe(false);
+    expect('start_date' in entry).toBe(false);
+    expect('note_status' in entry).toBe(false);
   });
 });
 
