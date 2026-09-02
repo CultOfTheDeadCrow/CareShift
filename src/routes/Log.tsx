@@ -244,6 +244,7 @@ export function Log() {
         </ErrorCard>
       ) : (
         <EntryForm
+          key={editId ?? 'create'}
           mode={mode}
           initial={editInitial}
           children={mode === 'edit' ? children.data ?? [] : activeChildren}
