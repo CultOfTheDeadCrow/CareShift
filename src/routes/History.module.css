@@ -60,6 +60,37 @@
   border-top: var(--border-w) solid var(--color-border);
 }
 
+/* Each episode is a row link (opens /log edit — D-19) plus a full-width badge
+   meta-row that opens the status sheet. The two tap zones are siblings, never
+   nested, so a tap on the badges never also navigates. */
+.item {
+  border-bottom: var(--border-w) solid var(--color-border);
+}
+
+.rowLink {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+
+.rowLink > * {
+  border-bottom: none;
+}
+
+.metaRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-md) var(--space-sm);
+  border: none;
+  background-color: var(--color-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
 .noMatch {
   display: flex;
   flex-direction: column;

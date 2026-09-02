@@ -1,17 +1,21 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { todayYmd } from '../api/dates';
 import { Button } from '../components/Button';
 import { ErrorCard } from '../components/ErrorCard';
 import { ListRow } from '../components/ListRow';
 import { SkeletonRow } from '../components/SkeletonRow';
+import { StatusBadge } from '../components/StatusBadge';
+import { StatusSheet } from '../components/StatusSheet';
 import { useChildren } from '../hooks/useChildren';
-import { useEntries } from '../hooks/useEntries';
+import { useEntries, useEntryMutations } from '../hooks/useEntries';
+import type { Entry, NoteStatus, SubmissionStatus } from '../hooks/useEntries';
 import { useParents } from '../hooks/useParents';
 import { isActive } from '../lib/childDisplay';
 import { childrenView } from '../lib/childrenViewState';
 import { dayCount, dayCountLabel, formatDateRange } from '../lib/entryDisplay';
+import { NOTE_OPTIONS, SUBMISSION_OPTIONS } from '../lib/entryStatus';
 import { FILTER_ALL, filterEntries, yearOptions } from '../lib/historyFilter';
 import styles from './History.module.css';
 
@@ -22,6 +26,20 @@ const EMPTY_BODY =
   'child, by parent and by year.';
 const NO_MATCH = 'No sick days match these filters.';
 const CLEAR_FILTERS = 'Clear filters';
+const STATUS_UPDATE_FAILED =
+  "Couldn't update the status. Check your connection and try again.";
+
+/** Per-episode optimistic status while an inline write is in flight or has just
+ *  failed. Empty once the ['entries'] refetch catches up. */
+type StatusOverride = { noteStatus?: NoteStatus; submissionStatus?: SubmissionStatus };
+
+function noteBadgeLabel(value: NoteStatus): string {
+  return NOTE_OPTIONS.find((option) => option.value === value)?.badgeLabel ?? '';
+}
+
+function submissionBadgeLabel(value: SubmissionStatus): string {
+  return SUBMISSION_OPTIONS.find((option) => option.value === value)?.badgeLabel ?? '';
+}
 const ALL_CHILDREN = 'All children';
 const ALL_PARENTS = 'All parents';
 const UNKNOWN_CHILD = 'Unknown child';
@@ -38,6 +56,7 @@ const MIDDLE_DOT = '·';
 export function History() {
   const navigate = useNavigate();
   const entries = useEntries();
+  const { edit } = useEntryMutations();
   const { data: children = [] } = useChildren();
   const { data: parents = [] } = useParents();
 
@@ -55,6 +74,63 @@ export function History() {
     setYearFilter(currentYear);
   }
 
+  // The episode whose status sheet is open, and the optimistic status values
+  // shared by the sheet and that row's badges.
+  const [sheetId, setSheetId] = useState<string | null>(null);
+  const [overrides, setOverrides] = useState<Record<string, StatusOverride>>({});
+
+  function effective(entry: Entry): {
+    noteStatus: NoteStatus;
+    submissionStatus: SubmissionStatus;
+  } {
+    const over = overrides[entry.id];
+    return {
+      noteStatus: over?.noteStatus ?? entry.noteStatus,
+      submissionStatus: over?.submissionStatus ?? entry.submissionStatus,
+    };
+  }
+
+  function openSheet(id: string) {
+    edit.reset();
+    setSheetId(id);
+  }
+
+  function closeSheet() {
+    edit.reset();
+    setSheetId(null);
+  }
+
+  function setOverride(entryId: string, patch: StatusOverride) {
+    setOverrides((current) => ({
+      ...current,
+      [entryId]: { ...current[entryId], ...patch },
+    }));
+  }
+
+  function changeNote(entry: Entry, value: NoteStatus) {
+    const previous = effective(entry).noteStatus;
+    // A repeat tap on the already-selected radio is a no-op — no mutation, so it
+    // cannot churn the record's updated timestamp (DOC-03 idempotency).
+    if (value === previous) return;
+    edit.reset();
+    setOverride(entry.id, { noteStatus: value });
+    edit.mutate(
+      { id: entry.id, patch: { noteStatus: value } },
+      { onError: () => setOverride(entry.id, { noteStatus: previous }) },
+    );
+  }
+
+  function changeSubmission(entry: Entry, value: SubmissionStatus) {
+    const previous = effective(entry).submissionStatus;
+    if (value === previous) return;
+    edit.reset();
+    setOverride(entry.id, { submissionStatus: value });
+    edit.mutate(
+      { id: entry.id, patch: { submissionStatus: value } },
+      { onError: () => setOverride(entry.id, { submissionStatus: previous }) },
+    );
+  }
+
   const view = childrenView({
     isPending: entries.isPending,
     isError: entries.isError,
@@ -69,6 +145,9 @@ export function History() {
     parentId: parentFilter,
     year: yearFilter,
   });
+
+  const sheetEntry = sheetId ? rows.find((entry) => entry.id === sheetId) ?? null : null;
+  const sheetStatus = sheetEntry ? effective(sheetEntry) : null;
 
   return (
     <main className={styles.screen}>
@@ -165,15 +244,31 @@ export function History() {
                   parents.find((p) => p.id === entry.parentId)?.displayName ??
                   UNKNOWN_PARENT;
                 const count = dayCount(entry.startDate, entry.endDate);
+                const range = formatDateRange(entry.startDate, entry.endDate);
+                const status = effective(entry);
                 return (
-                  <li key={entry.id}>
-                    <ListRow
-                      primary={`${childName} ${MIDDLE_DOT} ${formatDateRange(
-                        entry.startDate,
-                        entry.endDate,
-                      )}`}
-                      secondary={`${parentName} ${MIDDLE_DOT} ${dayCountLabel(count)}`}
-                    />
+                  <li key={entry.id} className={styles.item}>
+                    <Link to={`/log?id=${entry.id}`} className={styles.rowLink}>
+                      <ListRow
+                        primary={`${childName} ${MIDDLE_DOT} ${range}`}
+                        secondary={`${parentName} ${MIDDLE_DOT} ${dayCountLabel(count)}`}
+                      />
+                    </Link>
+                    <button
+                      type="button"
+                      className={styles.metaRow}
+                      aria-label={`Update status for ${childName}, ${range}`}
+                      onClick={() => openSheet(entry.id)}
+                    >
+                      <StatusBadge
+                        value={status.noteStatus}
+                        label={noteBadgeLabel(status.noteStatus)}
+                      />
+                      <StatusBadge
+                        value={status.submissionStatus}
+                        label={submissionBadgeLabel(status.submissionStatus)}
+                      />
+                    </button>
                   </li>
                 );
               })}
@@ -181,6 +276,20 @@ export function History() {
           )}
         </>
       ) : null}
+
+      <StatusSheet
+        open={sheetEntry !== null}
+        noteStatus={sheetStatus?.noteStatus ?? 'pending'}
+        submissionStatus={sheetStatus?.submissionStatus ?? 'not_submitted'}
+        onNoteChange={(value) => {
+          if (sheetEntry) changeNote(sheetEntry, value);
+        }}
+        onSubmissionChange={(value) => {
+          if (sheetEntry) changeSubmission(sheetEntry, value);
+        }}
+        error={edit.isError ? STATUS_UPDATE_FAILED : null}
+        onClose={closeSheet}
+      />
     </main>
   );
 }
