@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 6
+open_count: 9
 waived_count: 1
 fixed_count: 1
-total_count: 8
-last_updated: 2026-09-02T10:49:52.438Z
+total_count: 11
+last_updated: 2026-09-02T11:13:29.515Z
 ---
 
 # Broken Windows Ledger
@@ -23,6 +23,9 @@ last_updated: 2026-09-02T10:49:52.438Z
 | 6 | 02 | unrun-verify | src/components/EntryForm.tsx |  | Cross-year no-request check: in create mode entering first day 2026-12-20 and last day 2027-01-03 shows the cross-year message under the date block, leaves Save inert, and produces no network request (dev-server, batched to end-of-phase) | open |  | 2026-09-02T10:49:45.143Z |  |
 | 7 | 02 | unrun-verify | src/routes/Log.tsx |  | Delete-failure dialog check: with PocketBase stopped, confirming delete leaves the dialog open and shows the delete-failure copy inside it (dev-server, batched to end-of-phase) | open |  | 2026-09-02T10:49:52.336Z |  |
 | 8 | 02 | unrun-verify | src/routes/Log.tsx |  | Edit + overlap round-trip: open a saved episode from /history, change child/parent/both dates/both statuses/note, save, reopen and confirm persistence; then log an overlapping episode for the same child under the other parent and confirm the primary-button warning names the other parent/child/range and still saves; a different child on the same dates shows no dialog (dev-server, batched to end-of-phase) | open |  | 2026-09-02T10:49:52.438Z |  |
+| 9 | 02 | unrun-verify | src/routes/History.tsx |  | History filter + empty-state flow in the browser (narrow by each control, no-match line + Clear filters link, never-logged empty state) needs manual UAT — no component-test harness | open |  | 2026-09-02T11:13:22.635Z |  |
+| 10 | 02 | unrun-verify | src/routes/History.tsx |  | Inline status write revert-on-failure: with PocketBase stopped, a status change from the sheet reverts the radio + row badge and shows the update-failure copy with the sheet still open — dev-server, batched to end-of-phase | open |  | 2026-09-02T11:13:29.430Z |  |
+| 11 | 02 | unrun-verify | src/routes/Log.tsx |  | Quick-log two-tap flow: Overview 'Log sick day' -> today prefilled + last-used child/parent -> save -> lands on edit view with the saved-confirmation banner; archived cached child yields no pre-selection — dev-server, batched to end-of-phase | open |  | 2026-09-02T11:13:29.515Z |  |
 
 ````json
 [
@@ -120,6 +123,42 @@ last_updated: 2026-09-02T10:49:52.438Z
     "status": "open",
     "reason": "",
     "recorded_at": "2026-09-02T10:49:52.438Z",
+    "resolved_at": null
+  },
+  {
+    "id": 9,
+    "kind": "unrun-verify",
+    "phase": "02",
+    "file": "src/routes/History.tsx",
+    "line": null,
+    "description": "History filter + empty-state flow in the browser (narrow by each control, no-match line + Clear filters link, never-logged empty state) needs manual UAT — no component-test harness",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-09-02T11:13:22.635Z",
+    "resolved_at": null
+  },
+  {
+    "id": 10,
+    "kind": "unrun-verify",
+    "phase": "02",
+    "file": "src/routes/History.tsx",
+    "line": null,
+    "description": "Inline status write revert-on-failure: with PocketBase stopped, a status change from the sheet reverts the radio + row badge and shows the update-failure copy with the sheet still open — dev-server, batched to end-of-phase",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-09-02T11:13:29.430Z",
+    "resolved_at": null
+  },
+  {
+    "id": 11,
+    "kind": "unrun-verify",
+    "phase": "02",
+    "file": "src/routes/Log.tsx",
+    "line": null,
+    "description": "Quick-log two-tap flow: Overview 'Log sick day' -> today prefilled + last-used child/parent -> save -> lands on edit view with the saved-confirmation banner; archived cached child yields no pre-selection — dev-server, batched to end-of-phase",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-09-02T11:13:29.515Z",
     "resolved_at": null
   }
 ]
