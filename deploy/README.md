@@ -100,6 +100,81 @@ The throwaway `children` row was deleted as the superuser immediately after
 (`DELETE .../records/smoke000000test` → 204, follow-up GET → 404); the
 `children` collection is back to zero rows.
 
+## entries collection (Phase 2, plan 02-01)
+
+The `entries` collection (`pb_migrations/1756400900_create_entries.js`) holds one
+row per sick-day episode. Its shape was decided at plan 02-01 Task 1 and then
+proven against the running local PocketBase v0.40.1 by
+`scripts/verify-entries-collection.sh` before any app code was built on it —
+same "verify against the live instance" discipline this file already applies to
+the Phase 1 duplicate-id finding.
+
+**Column-shape decision — Option A (recommended), 2026-09-02:**
+
+| Column | Type | Notes |
+|--------|------|-------|
+| `child` | `relation` → `children` (`pbc_3789154723`) | `maxSelect 1`, `minSelect 1`, `required`, `cascadeDelete: false` |
+| `parent` | `relation` → `parents` (`pbc_1812161152`) | same options |
+| `start_date` | `date` | bare `"YYYY-MM-DD"` written; app-level zod enforces the date-only shape, `src/api/map.ts` `nullableYmd` strips the datetime suffix on read |
+| `end_date` | `date` | same |
+| `note_status` | `text` (max 20) | enum `not_needed`/`pending`/`received` enforced only in `src/schemas/entry.ts` — no column `pattern`, no `select` field, so a 4th state stays a one-line schema edit (D-03) |
+| `submission_status` | `text` (max 20) | enum `not_submitted`/`submitted`/`reimbursed`, same rule |
+| `comment` | `text` (max 2000), optional | |
+| `created` / `updated` | `autodate` | |
+
+Indexes: `idx_entries_child_start` on `(child, start_date)`, `idx_entries_start`
+on `(start_date)`.
+
+**All five API rules** are assigned explicitly to `@request.auth.id != ""` —
+including `deleteRule`, which is **GRANTED** here (contrast `children` /
+`parents` / `year_configs`, where delete is `null`) because episodes are
+hard-deleted from the app (LOG-07 / D-22). The five rule values as the server
+reports them:
+
+```
+listRule   = @request.auth.id != ""
+viewRule   = @request.auth.id != ""
+createRule = @request.auth.id != ""
+updateRule = @request.auth.id != ""
+deleteRule = @request.auth.id != ""
+```
+
+**Observed live behaviour (resolves 02-RESEARCH.md A1 and A2 / Open Question 1):**
+
+- **A1 — the plain-object `relation` field form works.** `{ type: 'relation',
+  name, required, collectionId, cascadeDelete, maxSelect, minSelect }` was
+  accepted by the v0.40.1 JS migration verbatim; `GET /api/collections/entries`
+  reports `child` and `parent` as `"type":"relation"` with the correct
+  `collectionId` and `"cascadeDelete":false`. **No `new RelationField({...})`
+  fallback was needed.**
+- **A2 — a bare `"YYYY-MM-DD"` string round-trips through a *required* `date`
+  column.** An authenticated `POST` with `start_date: "2026-03-04"` /
+  `end_date: "2026-03-06"` succeeded; the follow-up `GET` returned
+  `"2026-03-04 00:00:00.000Z"` / `"2026-03-06 00:00:00.000Z"` — first ten
+  characters byte-identical to what was sent, exactly like the optional
+  `children.birth_date`. **The `text`-column fallback (Option B) was not
+  needed.**
+- **Unauthenticated access is refused.** `GET` of the list returns HTTP 200 with
+  an empty `items` array (PocketBase applies a non-null `listRule` as a row
+  filter, identical to `children`), `GET` of a known record id returns 404, and
+  `POST` / `PATCH` / `DELETE` are all 4xx.
+- **`deleteRule` works for the household.** An authenticated `DELETE` of a row
+  returns 204 and the follow-up `GET` is 404.
+
+### Running the probe
+
+```bash
+./pocketbase serve --http=127.0.0.1:8090 --origins="http://localhost:5173" &
+# a superuser is needed only for the probe's schema inspection + throwaway-user setup:
+./pocketbase superuser upsert <email> <password>
+PB_SUPERUSER_EMAIL=<email> PB_SUPERUSER_PASSWORD=<password> \
+  ./scripts/verify-entries-collection.sh
+```
+
+The probe creates and deletes its own throwaway `users` record and `entries`
+row; it leaves no residue. On the deployed VPS instance, run it with that
+instance's real superuser credentials once the Phase 2 migration is applied.
+
 ## CORS is a browser control, not the access boundary
 
 `--origins` on the PocketBase serve command controls which browser origins

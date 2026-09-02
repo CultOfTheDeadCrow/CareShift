@@ -1,6 +1,11 @@
 import type { ComponentType, SVGProps } from 'react';
 
-import { ChildrenIcon, OverviewIcon, SettingsIcon } from '../components/icons';
+import {
+  ChildrenIcon,
+  HistoryIcon,
+  OverviewIcon,
+  SettingsIcon,
+} from '../components/icons';
 
 export interface NavItem {
   /** Route path this item links to. */
@@ -17,10 +22,11 @@ export interface NavItem {
  * The single source of truth for the bottom navigation. BottomNav renders one
  * item per entry rather than hard-coding links.
  *
- * Order matches the 01-UI-SPEC bottom-nav row: Overview, Children, Settings.
+ * Order (02-UI-SPEC / D-15): Overview · History · Children · Settings.
  */
 export const navItems: NavItem[] = [
   { to: '/', label: 'Overview', Icon: OverviewIcon, end: true },
+  { to: '/history', label: 'History', Icon: HistoryIcon },
   { to: '/children', label: 'Children', Icon: ChildrenIcon },
   { to: '/settings', label: 'Settings', Icon: SettingsIcon },
 ];

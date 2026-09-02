@@ -129,6 +129,18 @@ export function SettingsIcon(props: IconProps) {
   );
 }
 
+export function HistoryIcon(props: IconProps) {
+  // A log of days: three rows, each a leading tick/bullet plus a rule line.
+  // Visually distinct from OverviewIcon (a house) and ChildrenIcon (two heads)
+  // at 24px.
+  return (
+    <Icon {...props}>
+      <path d="M5 7h.01M5 12h.01M5 17h.01" />
+      <path d="M9.5 7h9M9.5 12h9M9.5 17h9" />
+    </Icon>
+  );
+}
+
 export function ChildrenIcon(props: IconProps) {
   return (
     <Icon {...props}>

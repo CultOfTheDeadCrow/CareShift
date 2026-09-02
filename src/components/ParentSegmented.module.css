@@ -1,0 +1,42 @@
+.group {
+  display: flex;
+  min-height: var(--tap-min);
+  border: var(--border-w) solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.segment {
+  flex: 1 1 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
+  padding: var(--space-xs) var(--space-sm);
+  border: none;
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  cursor: pointer;
+}
+
+.segment + .segment {
+  border-left: var(--border-w) solid var(--color-border);
+}
+
+.segment:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.selected {
+  background-color: var(--color-accent);
+  color: #ffffff;
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
