@@ -122,9 +122,19 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-08T08:47:12.706Z
-Stopped at: Phase 3 context gathered
-Resume file: .planning/phases/03-quota-overview-limits-alerts/03-CONTEXT.md
+Last session: 2026-09-08 (resumed)
+Stopped at: Phase 3 plan-phase — research + Nyquist validation done; BLOCKED at the UI-SPEC gate
+Resume file: run /gsd-ui-phase 3, then /gsd-plan-phase 3 (research is committed and will be reused)
+
+Phase 3 planning progress:
+- 03-RESEARCH.md written + committed (481cb58) — HIGH confidence, no new deps, no migration.
+  Flagged for the planner/user: A1 per-parent cap = distinct-date union vs arithmetic sum;
+  A2 fallback direction for a year before the earliest year_configs row;
+  CI gap: deploy.yml runs `npm test` only, not `npm run test:tz`.
+- 03-VALIDATION.md written + committed (c069fbf) — Wave 0 = ~10 new test files under
+  src/lib/quota/ + *.flows.test.tsx, all must pass under `npm run test:tz`.
+- Next: /gsd-ui-phase 3 (blocking gate — Overview grid, near/at_limit/over treatments,
+  status-adjacent colour tokens), then re-run /gsd-plan-phase 3.
 
 Note: .planning/phases/01-shared-household-account/.continue-here.md is STALE (dated
 2026-08-29T12:30, pre-CR-01-fix). CR-01 was closed (commits 6fc98ae, 29b1227) and
