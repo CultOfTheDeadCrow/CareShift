@@ -47,7 +47,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 Plans:
 **Wave 1**
 
-- [x] 01-01-PLAN.md — Tracer: one shared login end to end, browser to self-hosted PocketBase on the VPS, published on Cloudflare Pages, with the SDK-seam / quota-literal / date-as-string conventions locked
+- [x] 01-01-PLAN.md — Tracer: one shared login end to end, browser to self-hosted PocketBase on the VPS, with the SPA served from PocketBase `pb_public/` on that same VPS (same-origin, no CORS), and the SDK-seam / quota-literal / date-as-string conventions locked
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
