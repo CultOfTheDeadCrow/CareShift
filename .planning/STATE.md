@@ -81,7 +81,7 @@ Recent decisions affecting current work:
 - [Phase 01]: ACCT-04 (password reset) is satisfied by docs/pocketbase-runbook.md — a manual superuser-edits-users-record path keyed to the account email (D-08); no in-app recovery, no signup path anywhere (D-07)
 - [Phase 01]: Child name bound fixed at 100 in both the children migration and src/schemas/child.ts (test asserts they match); newRecordId length written as 3*5 to not trip the noLimitLiterals 15/35 guard
 - [Phase 01]: Observed PocketBase duplicate-id error is HTTP 400 with data.id.code='validation_not_unique' (closes RESEARCH A3/A4); client-supplied 15-char id honoured verbatim — recorded in deploy/README.md
-- [Phase 01]: 01-03 Task 3 two-phone cross-device human-check DEFERRED (local-first) to the follow-up VPS/Cloudflare plan; Tasks 1-2 + Task 3 implementation + all automated verify ran in full against local PocketBase
+- [Phase 01]: 01-03 Task 3 two-phone cross-device human-check DEFERRED (local-first) to the follow-up VPS deploy plan; Tasks 1-2 + Task 3 implementation + all automated verify ran in full against local PocketBase
 - [Phase 01]: PocketBase v0.40.1 ships settings.rateLimits.enabled = false; migration 1756400800 flips it on so the *:auth 2-req/3s limiter throttles brute-force. Verified live: failed-login burst went from 0x 429 to 13x 429.
 - [Phase 02]: Task 1 resolved Option A: entries start_date/end_date as PocketBase date columns, child/parent as relation (maxSelect 1, cascadeDelete false), status fields as plain text with the enum in zod only
 - [Phase 02]: 02-01: A1 RESOLVED live — the plain-object relation field form works in a v0.40.1 JS migration, no RelationField constructor fallback needed
@@ -102,7 +102,7 @@ None yet.
 - REQUIREMENTS.md originally stated 41 v1 requirements; the actual count is 44. Corrected in the traceability section.
 - Phase 3 is the highest-risk area: the quota engine needs year-boundary, DST (29 Mar / 25 Oct 2026), non-EU `TZ`, overlap and limit-boundary fixtures before it can be trusted.
 - Phase 4 needs a real iPhone for install, offline and update-flow testing — secure the device before that phase begins.
-- Phase 1 not yet verifiable end-to-end: Task 2 (Cloudflare Pages publish + real phone cross-origin sign-in) fully deferred, and Task 1's VPS/Traefik/pb_data-container-recreate criteria are unverified — a follow-up plan must provision the Hetzner VPS + Cloudflare Pages and re-run these.
+- Phase 1 not yet verifiable end-to-end: Task 2 (public frontend publish + real phone sign-in) fully deferred, and Task 1's VPS/Traefik/pb_data-container-recreate criteria are unverified — a follow-up plan must provision the Hetzner VPS, serve the SPA from PocketBase `pb_public/` (same-origin, no CORS — supersedes Cloudflare Pages per PROJECT.md 2026-09-08), and re-run these.
 
 ### Quick Tasks Completed
 
@@ -121,11 +121,11 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-02T10:30:50.183Z
-Stopped at: Completed 02-03-PLAN.md
+Last session: 2026-09-08 (resumed)
+Stopped at: Phase 02 fully executed + reviewed/secured/verified/validated; session resumed to choose next action (Phase 1 infra follow-up vs. Phase 3 planning)
 Resume file: None
 
 Note: .planning/phases/01-shared-household-account/.continue-here.md is STALE (dated
 2026-08-29T12:30, pre-CR-01-fix). CR-01 was closed (commits 6fc98ae, 29b1227) and
 /gsd-secure-phase 01 ran SECURED afterward. Phase 01 remaining work = follow-up infra
-plan only (VPS + Cloudflare Pages + two-phone UAT).
+plan only (VPS deploy + SPA served from PocketBase pb_public/ + two-phone UAT).
