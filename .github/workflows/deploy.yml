@@ -1,0 +1,50 @@
+name: CI/CD
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  test:
+    name: Run Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # env.ts (D-06) throws at import time if VITE_PB_URL is missing/malformed, and
+      # several api/*.ts modules import the PocketBase client at module scope — vitest
+      # needs some value to satisfy that, even though the test suite itself mocks
+      # network calls rather than hitting a real PocketBase instance. http://127.0.0.1
+      # is explicitly allowed by env.ts's validator alongside https://.
+      - run: npm test
+        env:
+          VITE_PB_URL: http://127.0.0.1:8090
+
+  # Backend (PocketBase) only. CareShift's frontend deploys to Cloudflare Pages, not
+  # through hetzner-deployment's GHCR/compose pattern — see deploy/README.md.
+  #
+  # Builds, pushes to GHCR, then dispatches {service, tag} to hetzner-deployment's own
+  # deploy.yml, same as flat-mate/ShadowrunMatrixClient. This repo never holds SSH
+  # credentials — only the default GITHUB_TOKEN (GHCR push) and a scoped
+  # INFRA_DISPATCH_TOKEN.
+  #
+  # NOT deployable yet: compose/careshift.yml doesn't exist in hetzner-deployment and
+  # "careshift-pb" isn't in its live STACK, so the downstream dispatch will fail at
+  # deploy.sh until that onboarding work happens (docs/ONBOARDING-NEW-APP.md) — this job
+  # is CI plumbing landed ahead of that, not a working deploy path yet.
+  build-pb:
+    name: Build & Deploy careshift-pb
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    uses: CultOfTheDeadCrow/hetzner-deployment/.github/workflows/build-and-deploy.yml@main
+    with:
+      image: ghcr.io/cultofthedeadcrow/careshift-pb
+      context: .
+      dockerfile: Dockerfile
+      service: careshift-pb
+    secrets:
+      INFRA_DISPATCH_TOKEN: ${{ secrets.INFRA_DISPATCH_TOKEN }}
