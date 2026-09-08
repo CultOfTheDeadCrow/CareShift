@@ -4,10 +4,10 @@ current_phase: 02
 current_phase_name: Sick-Day Logging & Paperwork
 status: executing
 stopped_at: Completed 02-03-PLAN.md
-last_updated: "2026-09-02T13:15:00.000Z"
+last_updated: "2026-09-08T08:28:46.881Z"
 last_activity: 2026-09-02
 last_activity_desc: Phase 02 Wave 3 (02-03) merged — all plans executed
-state_head: 44c5d9f4a82283160e0e3f42a189d2dc19495f10
+state_head: c2c6a6fcbc17e8501fbf8120964baa9d151b27c4
 progress:
   total_phases: 4
   completed_phases: 0
@@ -110,6 +110,7 @@ None yet.
 |---|-------------|------|--------|-----------|
 | 260829-sm8 | Fix CR-01 + WR-01/02/03 + WR-06 from 01-REVIEW.md (close PocketBase users self-registration; keep children list through failed refetch; route 401 to /login; reset stale save errors; guard the users collection) | 2026-08-29 | 074635a | [260829-sm8-fix-cr-01-wr-01-02-03-from-planning-phas](./quick/260829-sm8-fix-cr-01-wr-01-02-03-from-planning-phas/) |
 | 260829-ueo | Fix T-01-01 (enable PocketBase login rate limiting via migration 1756400800) + T-01-06 watch-item doc + T-01-18 children-API delete-call guard, from the Phase 01 security audit | 2026-08-29 | e7fd426 | [260829-ueo-fix-t-01-01-enable-pocketbase-rate-limit](./quick/260829-ueo-fix-t-01-01-enable-pocketbase-rate-limit/) |
+| 260908-cf | Remove Cloudflare Pages from project docs; frontend served from PocketBase pb_public/ on the VPS (same-origin, no CORS) | 2026-09-08 | c2c6a6f | (fast — no dir) |
 
 ## Deferred Items
 
