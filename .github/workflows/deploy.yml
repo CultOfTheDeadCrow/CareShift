@@ -23,6 +23,12 @@ jobs:
       - run: npm test
         env:
           VITE_PB_URL: http://127.0.0.1:8090
+      # Phase 3's quota engine (src/lib/quota/) must be correct under a non-EU
+      # timezone — `npm test` alone does not exercise that (03-RESEARCH.md
+      # Pitfall 10). Runs in addition to, never instead of, the step above.
+      - run: npm run test:tz
+        env:
+          VITE_PB_URL: http://127.0.0.1:8090
 
   # Single-container build: PocketBase + the React SPA baked into pb_public/, served
   # same-origin (PROJECT.md 2026-09-08 — supersedes the Cloudflare Pages plan this
