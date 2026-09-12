@@ -1,46 +1,33 @@
 {
   "version": "1.0",
-  "timestamp": "2026-09-08T08:49:49.769Z",
-  "phase": "3",
+  "timestamp": "2026-09-12T06:58:28.337Z",
+  "phase": "03",
   "phase_name": "Quota Overview, Limits & Alerts",
   "phase_dir": ".planning/phases/03-quota-overview-limits-alerts",
-  "plan": null,
-  "task": null,
-  "total_tasks": null,
+  "plan": 2,
+  "task": 0,
+  "total_tasks": 0,
   "status": "paused",
   "completed_tasks": [
-    {"id": 1, "name": "Session resumed; project status reviewed (Phases 1 & 2 code-complete, infra follow-up outstanding)", "status": "done", "commit": null},
-    {"id": 2, "name": "Fast task 260908-cf — remove Cloudflare Pages from docs; frontend now served from PocketBase pb_public/ on the VPS (same-origin, no CORS)", "status": "done", "commit": "c2c6a6f"},
-    {"id": 3, "name": "STATE.md quick-task log row for 260908-cf", "status": "done", "commit": "0ec8557"},
-    {"id": 4, "name": "/gsd-discuss-phase 3 — 8 implementation decisions captured in 03-CONTEXT.md + 03-DISCUSSION-LOG.md", "status": "done", "commit": "133760e"},
-    {"id": 5, "name": "STATE.md session record for the phase 3 context session", "status": "done", "commit": "2aa13df"}
+    {"id": "03-01", "name": "Tracer — quota engine + Overview cards", "status": "done", "commit": "eed6db7"}
   ],
   "remaining_tasks": [
-    {"id": 6, "name": "/gsd-plan-phase 3 (optionally with --research-phase for the date-explosion / DST / non-EU-TZ approach)", "status": "not_started"},
-    {"id": 7, "name": "/gsd-ui-phase 3 — UI contract for the grid, near/at-limit/over treatments, status-adjacent colour tokens (can run before or alongside planning)", "status": "not_started"},
-    {"id": 8, "name": "Execute Phase 3 plans", "status": "not_started"}
+    {"id": "03-02", "name": "Quota state markers (ok/near/at-limit/over) on the grid", "status": "not_started", "wave": 2},
+    {"id": "03-03", "name": "Year switcher + needs-attention list", "status": "not_started", "wave": 3},
+    {"id": "03-04", "name": "Over-limit save confirm dialog", "status": "not_started", "wave": 3},
+    {"id": "03-05", "name": "Settings: yearly limits config + parent rename", "status": "not_started", "wave": 4}
   ],
   "blockers": [
-    {"description": "Phase 1 not verifiable end-to-end — VPS deploy + serve SPA from pb_public/ + two-phone UAT still deferred to a follow-up infra plan", "type": "external", "workaround": "Does NOT block Phase 3 planning or implementation (all local-first); must be closed before the milestone ships"},
-    {"description": "Phase 2 manual UAT ledger (02-UAT.md) has ~10 pending items — visual/copy pass on 375px, 3 judgment-tier prohibition checks, cross-device propagation (blocked on the same infra gap)", "type": "human_action", "workaround": "The 7 WINDOWS flows #5-#11 are now automated (02-VALIDATION.md); the non-infra remainder is a visual review, independent of Phase 3"}
+    {"description": "Assumption A1 (per-parent cap counts distinct dates across children, not per-child union) awaits end-of-phase human confirmation — flagged in 03-01-SUMMARY.md flagged_assumptions", "type": "human_action", "workaround": "none needed yet; confirm before phase verification"}
   ],
   "async_jobs": [],
   "human_actions_pending": [
-    {"action": "Secure a real iPhone for Phase 4 install/offline/update-flow testing", "context": "Phase 4 requirement — no iOS beforeinstallprompt; needs a real device", "blocking": false}
+    {"action": "Confirm Assumption A1 (per-parent cap distinct-date semantics across children) before Phase 3 verification/ship", "context": "03-01-SUMMARY.md flagged this as an open assumption the tracer's engine encodes; later plans build on it", "blocking": false}
   ],
   "decisions": [
-    {"decision": "Frontend served from PocketBase pb_public/ on the same Hetzner VPS; Cloudflare Pages dropped", "rationale": "Self-hosting the backend removed the reason for a separate static host; same-origin kills CORS (T-01-04 closes by elimination); no US company fronts the app (consistent with rejecting Appwrite Cloud). Recorded in PROJECT.md Key Decisions 2026-09-08.", "phase": "1"},
-    {"decision": "Quota engine = one pure usedDays(parentId, childId, year) counting distinct YYYY-MM-DD dates; string-only date handling, no Date from stored strings; takes the loaded entries list, does no fetching; derives a state enum ok/near/at_limit/over", "rationale": "ROADMAP mandate + PITFALLS 1/2/4/6/12; mirrors the Phase 2 entryDates.ts pattern", "phase": "3"},
-    {"decision": "Overview = card per child (two parents inside) + separate overall-cap card; year switcher at top defaulting to current year; everything on screen follows the viewed year", "rationale": "Card layout scales on a 375px phone and keeps both parents' numbers visible together; single pure derivation with a year arg", "phase": "3"},
-    {"decision": "Near-limit thresholds are fixed constants (not user-configurable in v1): <=3 remaining for a per-child limit, <=5 for the per-parent cap", "rationale": "ALERT-05 is v2; cap gets the wider window as the larger slower number; constants are offsets not limit literals", "phase": "3"},
-    {"decision": "Over-limit save warning (QUOTA-07) is a new confirm dialog in the /log save flow, reusing the Phase 2 overlap Dialog pattern; never blocks", "rationale": "warn-don't-block is a PROJECT decision; consistent with the overlap gate", "phase": "3"},
-    {"decision": "Limits config (CONF-01..04) lives in the existing Settings screen as a 'Yearly limits' section; parent display-name rename rides along; writes via new upsertYearConfig + renameParent in src/api/config.ts", "rationale": "no new nav item/route; rename makes the grid readable with real names; propagates free through useParents", "phase": "3"},
-    {"decision": "CONF-03 new-year inheritance is lazy: an unconfigured year computes against the latest prior year_configs row + a note; a row is written only on save in Settings", "rationale": "keeps 'editing one year never touches another' trivially true; avoids a two-device write race on first view", "phase": "3"},
-    {"decision": "'Needs attention' list (ALERT-03) is a section on the Overview below the grid; rows open /log?id= edit; purely derived, no resolved/dismissed flag", "rationale": "quota gaps and paperwork gaps on one screen; PITFALLS 16 (re-derive, never persist)", "phase": "3"}
+    {"decision": "Overview.flows.test.tsx scopes vi.useFakeTimers to { toFake: ['Date'] } rather than faking all timers", "rationale": "faking all timers froze testing-library's internal findByText/waitFor timers, causing test timeouts", "phase": "03"}
   ],
-  "uncommitted_files": [
-    ".planning/config.json (modified — GSD tooling churn, not this session's work; leave to the user)"
-  ],
-  "next_action": "Run /gsd-plan-phase 3 (add --research-phase if the date-explosion/DST/non-EU-TZ approach needs investigating first — the fixture suite is the ROADMAP's non-negotiable). Consider /gsd-ui-phase 3 first for the grid + near/at-limit/over visual contract.",
-  "context_notes": "Phase 3 is the highest-value, highest-risk phase — the counting engine is why the app exists. The ROADMAP Phase 3 section is unusually prescriptive (pure usedDays fn, distinct-date counting, inclusive endpoints, remaining=max(0,limit-used), <= not === for near, alerts as derived state, and a non-negotiable fixture list). 03-CONTEXT.md turns the remaining product/UX gray areas into 8 locked decisions. year_configs and parents collections already exist with the right rules — no new migration expected; confirm parents.updateRule allows an authenticated display-name change. noLimitLiterals.test.ts bans bare 15/35 under src/ — the engine must read the numbers from year_configs at runtime. The component-test harness added in Phase 2 (src/test/setup.ts, *.flows.test.tsx) means Phase 3's rendered flows should be automated, not batched to a manual ledger."
+  "uncommitted_files": [],
+  "next_action": "Run /gsd-execute-phase 3 to resume — it will detect Wave 1 (03-01) complete and dispatch Wave 2 (03-02) next.",
+  "context_notes": "Executed via /gsd-execute-phase 3 with harness-worktree isolation. Wave 1 (03-01, the tracer slice) ran in an isolated worktree, completed cleanly (2/2 tasks, 5 commits), was merged back to main and cleaned up, and all shared docs (STATE.md, ROADMAP.md, REQUIREMENTS.md) were updated and committed by the orchestrator (commit eed6db7). Paused here at a clean wave boundary before dispatching Wave 2. No in-flight worktrees remain — `git worktree list` shows only the main tree."
 }
