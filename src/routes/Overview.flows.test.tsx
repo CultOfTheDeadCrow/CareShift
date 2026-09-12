@@ -171,3 +171,78 @@ describe('Overview — the quota grid renders real used/limit figures (Task 1 tr
     expect(bodyText.indexOf('Mila')).toBeLessThan(bodyText.indexOf('Jonas'));
   });
 });
+
+describe('Overview — loading state (Task 2)', () => {
+  it('renders without throwing and keeps the quick-log CTA while all four queries are in flight', () => {
+    h.listChildren.mockReturnValue(new Promise(() => {}));
+    h.listParents.mockReturnValue(new Promise(() => {}));
+    h.listEntries.mockReturnValue(new Promise(() => {}));
+    h.listYearConfigs.mockReturnValue(new Promise(() => {}));
+
+    renderOverview();
+
+    expect(screen.getByRole('button', { name: 'Log sick day' })).toBeInTheDocument();
+    expect(screen.queryByText('Mila')).not.toBeInTheDocument();
+  });
+});
+
+describe('Overview — load failure (Task 2)', () => {
+  it('shows the error copy and a Retry action while keeping the quick-log CTA usable', async () => {
+    h.listEntries.mockRejectedValue(new Error('network down'));
+
+    renderOverview();
+
+    await screen.findByText(
+      "Couldn't load your overview. Check your connection, then retry.",
+    );
+    expect(screen.getByRole('button', { name: 'Log sick day' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+  });
+});
+
+describe('Overview — zero children (Task 2, D-08)', () => {
+  it('replaces everything below the title with the "No children yet" empty state', async () => {
+    h.listChildren.mockResolvedValue([]);
+
+    renderOverview();
+
+    await screen.findByText('No children yet');
+    expect(
+      screen.getByText(
+        'Add the children you want to track sick days for, then their quota appears here.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Go to Children' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Log sick day' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Overview — archived-child card visibility (D-06, Task 2)', () => {
+  it('renders no card for an archived child with zero episodes in the viewed year', async () => {
+    h.listChildren.mockResolvedValue([
+      CHILDREN[0],
+      { ...CHILDREN[1], archivedAt: '2026-01-01' },
+    ]);
+    h.listEntries.mockResolvedValue([]);
+
+    renderOverview();
+
+    await screen.findByText('Mila');
+    expect(screen.queryByText('Jonas')).not.toBeInTheDocument();
+  });
+
+  it('still renders a card for an archived child that has an episode in the viewed year', async () => {
+    h.listChildren.mockResolvedValue([
+      CHILDREN[0],
+      { ...CHILDREN[1], archivedAt: '2026-01-01' },
+    ]);
+    h.listEntries.mockResolvedValue([
+      makeEntry({ id: 'e9', childId: 'c2', parentId: 'p1', startDate: '2026-04-01', endDate: '2026-04-01' }),
+    ]);
+
+    renderOverview();
+
+    await screen.findByText('Mila');
+    expect(screen.getByText('Jonas')).toBeInTheDocument();
+  });
+});
