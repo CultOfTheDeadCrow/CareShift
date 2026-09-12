@@ -132,8 +132,9 @@ function renderOverview() {
 beforeEach(() => {
   // Freeze "today" inside 2026 so `todayYmd().slice(0, 4)` always resolves to
   // the fixture year regardless of the host clock (mirrors entryDates.test.ts
-  // freezeYear()) — local time, no trailing Z.
-  vi.useFakeTimers();
+  // freezeYear()) — local time, no trailing Z. Only `Date` is faked (not
+  // timers) so testing-library's findBy*/waitFor polling still advances.
+  vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-06-15T12:00:00'));
   for (const fn of [h.listEntries, h.listChildren, h.listParents, h.getYearConfig, h.listYearConfigs]) {
     fn.mockReset();
