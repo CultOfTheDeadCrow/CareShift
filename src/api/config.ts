@@ -27,3 +27,14 @@ export async function getYearConfig(year: number): Promise<YearConfig | null> {
     throw err;
   }
 }
+
+/**
+ * Every year_configs row, ascending by year. Loaded once (there are only a
+ * handful of rows) so the lazy inheritance fallback in
+ * src/lib/quota/yearConfig.ts can resolve against sibling rows purely
+ * client-side (D-16, CONF-03).
+ */
+export async function listYearConfigs(): Promise<YearConfig[]> {
+  const rows = await pb.collection('year_configs').getFullList({ sort: 'year' });
+  return rows.map(mapYearConfigRecord);
+}

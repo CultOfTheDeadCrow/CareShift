@@ -1,0 +1,47 @@
+.card {
+  background: var(--color-surface);
+  border: var(--border-w) solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: var(--space-lg);
+}
+
+.title {
+  margin: 0 0 var(--space-md);
+  font-size: var(--text-body);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-body);
+  color: var(--color-text-primary);
+}
+
+/* Archived-child de-emphasis (D-06) — no colour change, just weight + tone. */
+.muted {
+  font-weight: var(--font-regular);
+  color: var(--color-text-secondary);
+}
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--space-xs) 0;
+}
+
+.label {
+  font-size: var(--text-body);
+  font-weight: var(--font-regular);
+  line-height: var(--leading-body);
+  color: var(--color-text-primary);
+}
+
+.figureGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.figure {
+  font-size: var(--text-body);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-body);
+  color: var(--color-text-primary);
+}

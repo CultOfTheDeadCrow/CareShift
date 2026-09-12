@@ -39,6 +39,7 @@ vi.mock('../api/children', () => ({
 vi.mock('../api/config', () => ({
   listParents: h.listParents,
   getYearConfig: vi.fn(),
+  listYearConfigs: vi.fn(() => Promise.resolve([])),
 }));
 
 import { todayYmd } from '../api/dates';
