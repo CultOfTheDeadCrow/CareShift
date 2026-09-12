@@ -283,7 +283,7 @@ Voice unchanged: plain, calm, second-person, sentence case, no exclamation marks
 > lives in the Copywriting Contract above; this section covers state coverage and references those
 > rows. Resolved in `--auto` (yolo) mode, following the Phase 2 precedent.
 
-Applicable state considerations: **49** — **35 explicit · 8 backstop · 6 dismissed · 0 unresolved**. Cross-checked against the compiled `ui-consideration-probe` taxonomy (element-kind classification: Overview grid/needs-attention list = `list-collection`, quota state marker = `static-content`, year switcher = `interactive-control` + `nav`, both Settings sections = `form`, over-limit dialog = `interactive-control` + `static-content`); the probe run added the Year switcher `overflow` row and the Needs-attention list `partial` row below, both missing from the first manual pass.
+Applicable state considerations: **42** — **26 explicit · 5 backstop · 11 dismissed · 0 unresolved** (counted directly from the seven tables below; a prior draft of this line mis-stated the total). Cross-checked against the compiled `ui-consideration-probe` taxonomy (element-kind classification: Overview grid/needs-attention list = `list-collection`, quota state marker = `static-content`, year switcher = `interactive-control` + `nav`, both Settings sections = `form`, over-limit dialog = `interactive-control` + `static-content`); the probe run added the Year switcher `overflow` row and the Needs-attention list `partial` row below, both missing from the first manual pass.
 
 ### Overview grid — `QuotaCard`s + overall-cap card (`list-collection`)
 
