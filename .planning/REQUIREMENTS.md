@@ -44,10 +44,10 @@ Requirements for initial release. Each maps to a roadmap phase.
 
 ### Quota & Overview
 
-- [ ] **QUOTA-01**: For a given year, the app shows each parent's days used and days remaining for each child, against the per-child limit
+- [x] **QUOTA-01**: For a given year, the app shows each parent's days used and days remaining for each child, against the per-child limit
 - [ ] **QUOTA-02**: For a given year, the app shows each parent's total days used across all children against the per-parent overall cap
-- [ ] **QUOTA-03**: The home screen is a combined overview: children × parents, each cell showing used / limit, plus a per-parent overall-cap row
-- [ ] **QUOTA-04**: All counts are derived from logged episodes filtered by year — no stored counters, no destructive annual reset
+- [x] **QUOTA-03**: The home screen is a combined overview: children × parents, each cell showing used / limit, plus a per-parent overall-cap row
+- [x] **QUOTA-04**: All counts are derived from logged episodes filtered by year — no stored counters, no destructive annual reset
 - [ ] **QUOTA-05**: User can switch the displayed year; past years remain viewable and unchanged
 - [ ] **QUOTA-06**: On 1 January the current-year view starts empty automatically
 - [ ] **QUOTA-07**: When saving an episode that would put a parent over a per-child limit or the per-parent cap, the app shows a clear warning but still allows the save
@@ -56,7 +56,7 @@ Requirements for initial release. Each maps to a roadmap phase.
 
 - [ ] **CONF-01**: User can set the per-child per-parent day limit and the per-parent overall cap
 - [ ] **CONF-02**: Limits are stored per calendar year, so changing them for one year does not alter another year's counts
-- [ ] **CONF-03**: A new year inherits the previous year's limits as its starting values, editable afterward
+- [x] **CONF-03**: A new year inherits the previous year's limits as its starting values, editable afterward
 - [ ] **CONF-04**: Defaults are 15 per child and 35 per parent (the 2024–2026 rule); the UI notes these numbers are user-set, not legal advice
 
 ### Alerts
@@ -145,16 +145,16 @@ Which phases cover which requirements. Populated during roadmap creation.
 | DOC-01 | Phase 2 | Complete |
 | DOC-02 | Phase 2 | Complete |
 | DOC-03 | Phase 2 | Pending |
-| QUOTA-01 | Phase 3 | Pending |
+| QUOTA-01 | Phase 3 | Complete |
 | QUOTA-02 | Phase 3 | Pending |
-| QUOTA-03 | Phase 3 | Pending |
-| QUOTA-04 | Phase 3 | Pending |
+| QUOTA-03 | Phase 3 | Complete |
+| QUOTA-04 | Phase 3 | Complete |
 | QUOTA-05 | Phase 3 | Pending |
 | QUOTA-06 | Phase 3 | Pending |
 | QUOTA-07 | Phase 3 | Pending |
 | CONF-01 | Phase 3 | Pending |
 | CONF-02 | Phase 3 | Pending |
-| CONF-03 | Phase 3 | Pending |
+| CONF-03 | Phase 3 | Complete |
 | CONF-04 | Phase 3 | Pending |
 | ALERT-01 | Phase 3 | Pending |
 | ALERT-02 | Phase 3 | Pending |

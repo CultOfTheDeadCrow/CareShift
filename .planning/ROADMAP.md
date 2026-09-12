@@ -117,12 +117,12 @@ Notes:
   4. When a parent is at or near a per-child limit or the overall cap the overview flags it, and saving an episode that pushes them over shows a clear warning but still saves.
   5. A "needs attention" list on the overview shows every episode whose doctor's note is still pending or that has not been submitted, and both it and the near-limit flags recompute on app open — deleting or editing an episode clears a flag that no longer applies.
 
-**Plans**: 5 plans
+**Plans**: 1/5 plans executed
 
 Plans:
 **Wave 1**
 
-- [ ] 03-01-PLAN.md — Tracer: the `src/lib/quota/` engine end to end, `listYearConfigs` + `useYearConfigs`, and a real Overview grid showing each child's distinct-date `used / limit` for the current year, with load/error/empty states and `npm run test:tz` in CI
+- [x] 03-01-PLAN.md — Tracer: the `src/lib/quota/` engine end to end, `listYearConfigs` + `useYearConfigs`, and a real Overview grid showing each child's distinct-date `used / limit` for the current year, with load/error/empty states and `npm run test:tz` in CI
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
@@ -191,7 +191,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Shared Household Account | 3/3 | In Progress|  |
 | 2. Sick-Day Logging & Paperwork | 3/3 | In Progress|  |
-| 3. Quota Overview, Limits & Alerts | 0/5 | Not started | - |
+| 3. Quota Overview, Limits & Alerts | 1/5 | In Progress|  |
 | 4. Home-Screen App, Offline Viewing & Year Summary | 0/TBD | Not started | - |
 
 ## Requirement Coverage
