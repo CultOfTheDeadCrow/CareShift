@@ -24,18 +24,20 @@ jobs:
         env:
           VITE_PB_URL: http://127.0.0.1:8090
 
-  # Backend (PocketBase) only. CareShift's frontend deploys to Cloudflare Pages, not
-  # through hetzner-deployment's GHCR/compose pattern — see deploy/README.md.
+  # Single-container build: PocketBase + the React SPA baked into pb_public/, served
+  # same-origin (PROJECT.md 2026-09-08 — supersedes the Cloudflare Pages plan this
+  # comment used to describe; deploy/README.md's Cloudflare section is stale, see
+  # STATE.md's 260908-cf entry).
   #
   # Builds, pushes to GHCR, then dispatches {service, tag} to hetzner-deployment's own
   # deploy.yml, same as flat-mate/ShadowrunMatrixClient. This repo never holds SSH
   # credentials — only the default GITHUB_TOKEN (GHCR push) and a scoped
   # INFRA_DISPATCH_TOKEN.
   #
-  # NOT deployable yet: compose/careshift.yml doesn't exist in hetzner-deployment and
-  # "careshift-pb" isn't in its live STACK, so the downstream dispatch will fail at
-  # deploy.sh until that onboarding work happens (docs/ONBOARDING-NEW-APP.md) — this job
-  # is CI plumbing landed ahead of that, not a working deploy path yet.
+  # VITE_PB_URL is the production origin — same-origin means the SPA and PocketBase share
+  # this domain, but src/platform/env.ts still requires an absolute https:// URL baked in
+  # at build time. Update this if CARESHIFT_DOMAIN in hetzner-deployment's .env ever
+  # changes.
   build-pb:
     name: Build & Deploy careshift-pb
     needs: test
@@ -46,5 +48,7 @@ jobs:
       context: .
       dockerfile: Dockerfile
       service: careshift-pb
+      build-args: |
+        VITE_PB_URL=https://careshift.infinite-sidequests.dev
     secrets:
       INFRA_DISPATCH_TOKEN: ${{ secrets.INFRA_DISPATCH_TOKEN }}
