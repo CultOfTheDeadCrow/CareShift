@@ -1,7 +1,7 @@
 ---
 phase: 3
 slug: quota-overview-limits-alerts
-status: draft
+status: approved
 shadcn_initialized: false
 preset: none
 created: 2026-09-12
@@ -283,7 +283,7 @@ Voice unchanged: plain, calm, second-person, sentence case, no exclamation marks
 > lives in the Copywriting Contract above; this section covers state coverage and references those
 > rows. Resolved in `--auto` (yolo) mode, following the Phase 2 precedent.
 
-Applicable state considerations: **47** — **34 explicit · 8 backstop · 5 dismissed · 0 unresolved**.
+Applicable state considerations: **49** — **35 explicit · 8 backstop · 6 dismissed · 0 unresolved**. Cross-checked against the compiled `ui-consideration-probe` taxonomy (element-kind classification: Overview grid/needs-attention list = `list-collection`, quota state marker = `static-content`, year switcher = `interactive-control` + `nav`, both Settings sections = `form`, over-limit dialog = `interactive-control` + `static-content`); the probe run added the Year switcher `overflow` row and the Needs-attention list `partial` row below, both missing from the first manual pass.
 
 ### Overview grid — `QuotaCard`s + overall-cap card (`list-collection`)
 
@@ -314,6 +314,7 @@ Applicable state considerations: **47** — **34 explicit · 8 backstop · 5 dis
 | loading | ✅ explicit | The switcher renders synchronously with a sensible default (current year) before the entries/configs queries resolve; it does not wait for data to appear. |
 | error | ✕ dismissed | The switcher has no independent fetch of its own — its option list derives from queries whose failure is already handled by the grid's error state; a stale/partial `availableYears` at worst under-populates the list, never breaks the control. |
 | populated | ✅ explicit | Two icon buttons flank a Heading/600 year label; either arrow disables at the corresponding end of `availableYears`. |
+| overflow | ✕ dismissed | The year label is a fixed 4-digit numeral and the two arrows are fixed 44px icon squares — nothing in this component can exceed its container; there is no scrollable or wrappable content. |
 | zero-one-many | ✅ explicit | One available year → both arrows disabled, label shows that year; many → both enabled except at the ends; this is symmetric for Overview and Settings, computed independently in each. |
 | long-text | ✕ dismissed | The label is always a 4-digit year — fixed width, no user text. |
 
@@ -325,6 +326,7 @@ Applicable state considerations: **47** — **34 explicit · 8 backstop · 5 dis
 | loading | ✅ explicit | Renders from the same already-loaded `useEntries().data` as the grid — no independent loading state; while the parent Overview load is in flight, this section shows nothing (it appears once the grid's skeleton resolves). |
 | error | ✕ dismissed | No independent fetch — covered by the Overview grid's error state, which replaces this section too. |
 | populated | ✅ explicit | Rows sorted oldest-`start_date`-first, `id` tiebreaker; each row shows child + date range + the specific gap(s); tapping opens `/log?id=…`. |
+| partial | ✅ explicit | A row with only one of the two gap flags present shows just that reason (**Note pending** or **Not submitted**); a row with both shows them joined with " · ". A row never appears with zero gap reasons — the list's filter itself requires ≥1 outstanding flag — so there is no "row with nothing to show" case. |
 | zero-one-many | ✅ explicit | Zero → the empty line; one → a single row; many → rows stack with the standard `ListRow` divider treatment, no count shown in the heading. |
 | long-text | 🧪 backstop | A ~100-char child name in a row's primary text truncates with ellipsis (existing `ListRow` behaviour); the gap-description secondary text is a closed short vocabulary ("Note pending", "Not submitted", or both joined) so it never needs truncation. **Check C.** |
 | overflow | ✅ explicit | The section scrolls with the rest of the Overview page content; no independent scroll container, no horizontal scroll. |
@@ -386,11 +388,11 @@ Third-party registries: **none declared.** No CDN assets, no icon package, no fo
 
 ## Checker Sign-Off
 
-- [ ] Dimension 1 Copywriting: PASS
-- [ ] Dimension 2 Visuals: PASS
-- [ ] Dimension 3 Color: PASS
-- [ ] Dimension 4 Typography: PASS
-- [ ] Dimension 5 Spacing: PASS
-- [ ] Dimension 6 Registry Safety: PASS
+- [x] Dimension 1 Copywriting: PASS
+- [x] Dimension 2 Visuals: PASS
+- [x] Dimension 3 Color: PASS
+- [x] Dimension 4 Typography: PASS
+- [x] Dimension 5 Spacing: PASS
+- [x] Dimension 6 Registry Safety: PASS
 
-**Approval:** pending
+**Approval:** approved (gsd-ui-checker, 2026-09-12) — 0 blocking issues, 0 recommendations
