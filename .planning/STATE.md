@@ -122,9 +122,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-08 (resumed)
-Stopped at: Phase 3 plan-phase — research + Nyquist validation done; BLOCKED at the UI-SPEC gate
-Resume file: run /gsd-ui-phase 3, then /gsd-plan-phase 3 (research is committed and will be reused)
+Last session: 2026-09-12
+Stopped at: Phase 3 UI-SPEC approved — UI-SPEC gate cleared
+Resume file: run /gsd-plan-phase 3 (research, validation, and UI-SPEC are all committed and will be reused)
 
 Phase 3 planning progress:
 - 03-RESEARCH.md written + committed (481cb58) — HIGH confidence, no new deps, no migration.
@@ -133,8 +133,13 @@ Phase 3 planning progress:
   CI gap: deploy.yml runs `npm test` only, not `npm run test:tz`.
 - 03-VALIDATION.md written + committed (c069fbf) — Wave 0 = ~10 new test files under
   src/lib/quota/ + *.flows.test.tsx, all must pass under `npm run test:tz`.
-- Next: /gsd-ui-phase 3 (blocking gate — Overview grid, near/at_limit/over treatments,
-  status-adjacent colour tokens), then re-run /gsd-plan-phase 3.
+- 03-UI-SPEC.md written (752e633) — quota grid, three state treatments (near/at_limit/over),
+  year switcher, needs-attention list, Settings "Yearly limits"/"Parent names" sections,
+  over-limit save dialog. gsd-ui-checker verified all 6 dimensions PASS, 0 blocking issues
+  (no revision loop needed). Post-approval ui-consideration-probe run (8eb9a3c) found 2
+  state-coverage rows the manual pass missed (Year switcher overflow — dismissed;
+  Needs-attention list partial — resolved); both added, 49 considerations total, 0 unresolved.
+- Next: /gsd-plan-phase 3.
 
 Note: .planning/phases/01-shared-household-account/.continue-here.md is STALE (dated
 2026-08-29T12:30, pre-CR-01-fix). CR-01 was closed (commits 6fc98ae, 29b1227) and
