@@ -45,5 +45,20 @@ export const queryClient = new QueryClient({
       refetchOnWindowFocus: true,
       staleTime: 30_000,
     },
+    // CR-01 / PWA-03: TanStack Query's default `networkMode: 'online'` PAUSES
+    // a mutation fired while offline and auto-replays it the instant
+    // `navigator.onLine` flips back — silently turning any ungated (or
+    // future, not-yet-gated) mutation-firing control into exactly the
+    // offline write queue this project's ROADMAP and `queryPersister.ts`'s
+    // header explicitly rule out ("offline is read-only by product
+    // decision"). `networkMode: 'always'` makes `.mutate()` attempt the
+    // network call immediately regardless of `navigator.onLine`, so an
+    // offline mutation fails fast (the normal `onError`/`isError` path)
+    // instead of queuing. This is the belt to the per-control
+    // `confirmDisabled={!online}` gates' suspenders — a defense-in-depth
+    // backstop, not a replacement for gating a control's UI.
+    mutations: {
+      networkMode: 'always',
+    },
   },
 });

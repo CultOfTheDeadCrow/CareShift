@@ -433,6 +433,7 @@ export function Log() {
         cancelLabel={DELETE_CANCEL}
         confirmVariant="destructive"
         confirmInFlight={remove.isPending}
+        confirmDisabled={!online}
         onConfirm={confirmDelete}
         onCancel={closeDelete}
       >
@@ -442,7 +443,9 @@ export function Log() {
               editingEntry.endDate,
             )}. You can't undo this.`
           : null}
-        {remove.isError ? (
+        {!online ? (
+          <p className={styles.offlineNotice}>{OFFLINE_GATE_COPY}</p>
+        ) : remove.isError ? (
           <span className={styles.dialogError}>{DELETE_FAILED}</span>
         ) : null}
       </Dialog>
@@ -452,10 +455,12 @@ export function Log() {
         title={OVERLAP_TITLE}
         confirmLabel={OVERLAP_CONFIRM}
         cancelLabel={OVERLAP_CANCEL}
+        confirmDisabled={!online}
         onConfirm={confirmOverlap}
         onCancel={closeOverlap}
       >
         {overlapBody}
+        {!online ? <p className={styles.offlineNotice}>{OFFLINE_GATE_COPY}</p> : null}
       </Dialog>
 
       <Dialog
@@ -463,10 +468,12 @@ export function Log() {
         title={OVER_LIMIT_TITLE}
         confirmLabel={OVER_LIMIT_CONFIRM}
         cancelLabel={OVER_LIMIT_CANCEL}
+        confirmDisabled={!online}
         onConfirm={confirmOverLimit}
         onCancel={closeOverLimit}
       >
         {overLimitBody}
+        {!online ? <p className={styles.offlineNotice}>{OFFLINE_GATE_COPY}</p> : null}
       </Dialog>
     </main>
   );

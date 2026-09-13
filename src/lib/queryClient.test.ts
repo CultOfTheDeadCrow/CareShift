@@ -51,3 +51,9 @@ describe('shouldRetryQuery', () => {
     expect(shouldRetryQuery(1, httpError(500))).toBe(false);
   });
 });
+
+describe('mutation networkMode (CR-01 / PWA-03)', () => {
+  it("defaults every mutation to networkMode 'always', so an offline .mutate() fails fast instead of pausing-and-auto-replaying on reconnect", () => {
+    expect(queryClient.getDefaultOptions().mutations?.networkMode).toBe('always');
+  });
+});
