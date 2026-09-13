@@ -175,6 +175,64 @@ The probe creates and deletes its own throwaway `users` record and `entries`
 row; it leaves no residue. On the deployed VPS instance, run it with that
 instance's real superuser credentials once the Phase 2 migration is applied.
 
+## config writes: parents rename + year_configs upsert (Phase 3, plan 03-05)
+
+Plan 03-05 added the write half of the config seam (`upsertYearConfig`,
+`renameParent` in `src/api/config.ts`). Its duplicate-year recovery branch and
+the parents rename both depended on two assumptions inferred from migration
+source but never exercised live (03-RESEARCH.md A4/A5) — `scripts/verify-config-writes.sh`
+closes both against the running local PocketBase v0.40.1 instance, on
+2026-09-13, using a throwaway `users` (household) session — not the superuser,
+whose token bypasses API rules entirely and so cannot exercise `updateRule` /
+`createRule` / `deleteRule` at all.
+
+**A5 resolved — `parents.updateRule` genuinely allows a household `display_name`
+update.** An authenticated (non-superuser) `PATCH` of `parents/parent000000001`
+returned HTTP 200 and the new value round-tripped on the follow-up `GET`. Not
+just "the migration source declares this rule" — a real, non-privileged
+session exercised it and it worked.
+
+**A4 resolved — the duplicate-year rejection matches the assumed shape
+exactly.** Creating a second `year_configs` row for a year that already has
+one (2026, from the seed migration) returned:
+
+```
+HTTP 400
+{"data":{"year":{"code":"validation_not_unique","message":"Value must be unique."}},"message":"Failed to create record.","status":400}
+```
+
+This is the same `validation_not_unique` code family, on the `year` field
+this time, as the Phase 1 duplicate-`id` finding above. `src/api/errors.ts`'s
+`isDuplicateField(e, field)` checks only that `status === 400` and
+`data.<field>` is present (not the specific code string), so this observed
+shape needed no code change — the assumption held exactly, confirming
+`upsertYearConfig`'s duplicate-year recovery branch (re-read + update on this
+exact rejection) is sound against the real server, not just against a
+hand-written test double.
+
+**Bonus finding — `year_configs.deleteRule` (withheld, `null`) refuses an
+authenticated household delete with HTTP 403**, and the row is still present
+on a follow-up `GET` afterward. This was not one of A4/A5 but closes the live
+half of T-03-19 (deletion elevation-of-privilege) — the static guard test
+(`src/guards/configApiSurface.test.ts`) only proves no SDK delete call exists
+in the app; this probe proves the server itself refuses one even if a caller
+tried.
+
+### Running the probe
+
+```bash
+./pocketbase serve --http=127.0.0.1:8090 --origins="http://localhost:5173" &
+./pocketbase superuser upsert <email> <password>
+PB_SUPERUSER_EMAIL=<email> PB_SUPERUSER_PASSWORD=<password> \
+  ./scripts/verify-config-writes.sh
+```
+
+The probe restores the `parents` row's `display_name` to its original value
+before it exits, and both `year_configs` assertions are rejections that
+mutate nothing — a re-run is idempotent. On the deployed VPS instance, run it
+with that instance's real superuser credentials once the Phase 3 migrations
+are applied.
+
 ## CORS is a browser control, not the access boundary
 
 `--origins` on the PocketBase serve command controls which browser origins
