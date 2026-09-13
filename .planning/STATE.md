@@ -1,13 +1,13 @@
 ---
 gsd_state_version: 1.0
-current_phase: 1
-current_phase_name: Shared Household Account
+current_phase: 4
+current_phase_name: Home-Screen App, Offline Viewing & Year Summary
 status: planning
-stopped_at: Phase 03 complete, ready to plan Phase 1
-last_updated: "2026-09-13T09:11:34.595Z"
+stopped_at: Phase 4 context gathered
+last_updated: "2026-09-13T10:10:45.832Z"
 last_activity: 2026-09-13
-last_activity_desc: Phase 03 complete, transitioned to Phase 1
-state_head: 4e871699123a089bfbf2ea4cc7785b903c681d67
+last_activity_desc: Phase 4 context gathered via discuss-phase; user chose to defer Phase 1's VPS-deploy follow-up
+state_head: 10bdd5663f81d37f79ad0898a8144ac320828595
 progress:
   total_phases: 4
   completed_phases: 1
@@ -23,14 +23,14 @@ progress:
 See: .planning/PROJECT.md (updated 2026-09-13)
 
 **Core value:** At any moment, each parent can see how many Kinderkrankentage they have left — per child and against their per-parent cap — so they never unknowingly exceed the entitlement and can decide who claims a given sick day.
-**Current focus:** Phase 1's deferred VPS-deploy follow-up (see note below) — NOT a fresh Phase 1 re-plan. Phases 1-3's application logic are all built; Phase 1's ROADMAP checkbox is unchecked only because its real Hetzner VPS deploy + two-phone verification was deferred to local-first dev (see Blockers/Concerns).
+**Current focus:** Phase 4 — Home-Screen App, Offline Viewing & Year Summary. Context gathered 2026-09-13; ready to plan. (Phase 1's deferred VPS-deploy follow-up is still open but was explicitly deferred by the user in favor of Phase 4 — see Blockers/Concerns. `phase.complete`'s "next phase" resolver will keep pointing at Phase 1 until that checkbox is addressed; this is expected, not a bug.)
 
 ## Current Position
 
-Phase: 1 — Shared Household Account
+Phase: 4 — Home-Screen App, Offline Viewing & Year Summary
 Plan: Not started
-Status: Ready to plan
-Last activity: 2026-09-13 — Phase 03 complete, transitioned to Phase 1
+Status: Context gathered, ready to plan
+Last activity: 2026-09-13 — Phase 4 context gathered (discuss-phase: offline/staleness indicator, update rollout, install prompt UX)
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -122,25 +122,30 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-13T09:20:00Z
-Stopped at: Phase 03 complete and transitioned (all gates passed)
-Resume file: None
+Last session: 2026-09-13T10:10:45.772Z
+Stopped at: Phase 4 context gathered
+Resume file: .planning/phases/04-home-screen-app-offline-viewing-year-summary/04-CONTEXT.md
 
 Phase 3 closed out 2026-09-13:
 
 - All 5 plans executed and merged (03-01 tracer slice through 03-05 Settings config),
   365/365 tests passing under both host TZ and `America/Los_Angeles`, lint/typecheck clean.
+
 - Code review (03-REVIEW.md) found 4 warnings + 4 info, no blockers; all 4 warnings fixed
   and verified (03-REVIEW-FIX.md, commits `4669c01`/`8d346a8`/`f72a382`/`841af54`).
+
 - Full 8-item human UAT (03-UAT.md) passed, including the household's explicit confirmation
   of the per-parent-cap "distinct-date union" semantics and 3 judgment-tier policy sign-offs.
   The 4 visual "Check C" truncation checks were verified via a throwaway static HTML repro
   (published as a Claude artifact, built from the project's real component CSS) rather than
   standing up full local infra for a pixel check — no code or product artifact depends on it.
+
 - Security audit (03-SECURITY.md) closed all 25 registered threats (20 mitigated, 4 accepted,
   5× not-applicable for zero new dependencies) via L1/ASVS-1 grep-depth verification.
+
 - REQUIREMENTS.md traceability corrected for CONF-01/02/04 (a prior wave's tracking commit
   had only updated ROADMAP.md).
+
 - PROJECT.md evolved: 7 requirements moved to Validated, 2 new decisions logged (per-parent-cap
   semantics, three-tier quota-state escalation).
 
