@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 2
+open_count: 3
 waived_count: 1
 fixed_count: 8
-total_count: 11
-last_updated: 2026-09-02T14:44:56.355Z
+total_count: 12
+last_updated: 2026-09-13T06:11:52.410Z
 ---
 
 # Broken Windows Ledger
@@ -26,6 +26,7 @@ last_updated: 2026-09-02T14:44:56.355Z
 | 9 | 02 | unrun-verify | src/routes/History.tsx |  | History filter + empty-state flow in the browser (narrow by each control, no-match line + Clear filters link, never-logged empty state) needs manual UAT — no component-test harness | fixed |  | 2026-09-02T11:13:22.635Z | 2026-09-02T14:44:56.169Z |
 | 10 | 02 | unrun-verify | src/routes/History.tsx |  | Inline status write revert-on-failure: with PocketBase stopped, a status change from the sheet reverts the radio + row badge and shows the update-failure copy with the sheet still open — dev-server, batched to end-of-phase | fixed |  | 2026-09-02T11:13:29.430Z | 2026-09-02T14:44:56.262Z |
 | 11 | 02 | unrun-verify | src/routes/Log.tsx |  | Quick-log two-tap flow: Overview 'Log sick day' -> today prefilled + last-used child/parent -> save -> lands on edit view with the saved-confirmation banner; archived cached child yields no pre-selection — dev-server, batched to end-of-phase | fixed |  | 2026-09-02T11:13:29.515Z | 2026-09-02T14:44:56.355Z |
+| 12 | 03 | unrun-verify | scripts/verify-config-writes.sh |  | 03-05 Task 3 live probe blocked — no PocketBase reachable at VITE_PB_URL and no PB_SUPERUSER_EMAIL/PASSWORD in the environment; A4 (duplicate-year error shape) and A5 (parents display_name update rule) remain unproven live | open |  | 2026-09-13T06:11:52.410Z |  |
 
 ````json
 [
@@ -160,6 +161,18 @@ last_updated: 2026-09-02T14:44:56.355Z
     "reason": "",
     "recorded_at": "2026-09-02T11:13:29.515Z",
     "resolved_at": "2026-09-02T14:44:56.355Z"
+  },
+  {
+    "id": 12,
+    "kind": "unrun-verify",
+    "phase": "03",
+    "file": "scripts/verify-config-writes.sh",
+    "line": null,
+    "description": "03-05 Task 3 live probe blocked — no PocketBase reachable at VITE_PB_URL and no PB_SUPERUSER_EMAIL/PASSWORD in the environment; A4 (duplicate-year error shape) and A5 (parents display_name update rule) remain unproven live",
+    "status": "open",
+    "reason": "",
+    "recorded_at": "2026-09-13T06:11:52.410Z",
+    "resolved_at": null
   }
 ]
 ````
