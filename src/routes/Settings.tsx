@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
@@ -15,6 +15,8 @@ import { useYearConfigMutations, useYearConfigs } from '../hooks/useYearConfigs'
 import { todayYmd } from '../api/dates';
 import { overviewYearOptions } from '../lib/quota/yearOptions';
 import { resolveYearConfig } from '../lib/quota/yearConfig';
+import { canInstall, promptInstall, subscribeInstallAvailability } from '../platform/installPrompt';
+import { isIosSafari, isStandalone } from '../platform/ios';
 import { parentNameInput } from '../schemas/parent';
 import { yearConfigInput, LIMIT_MAX, LIMIT_MIN } from '../schemas/yearConfig';
 import styles from './Settings.module.css';
@@ -27,6 +29,9 @@ const NAME_REQUIRED = 'Enter a name.';
 const SAVE_FAILED = "Couldn't save. Check your connection and try again.";
 const DISCLAIMER =
   "These numbers are yours to set. CareShift doesn't give legal advice about how many days you're entitled to.";
+const INSTALL_ANDROID_BODY = 'Add CareShift to your home screen for quick access.';
+const INSTALL_IOS_BODY = 'Tap Share, then "Add to Home Screen" to install CareShift.';
+const INSTALL_DONE_BODY = 'CareShift is installed on this device.';
 
 /**
  * The "Yearly limits" section (CONF-01, CONF-02, CONF-03, CONF-04, D-14). Its
@@ -305,6 +310,46 @@ function ParentNamesSection() {
 }
 
 /**
+ * The "Install app" section (D-08). The permanent way back after the
+ * top-of-app InstallPrompt banner is dismissed — this section exists
+ * unconditionally, independent of any dismissal flag, so "install later" is
+ * never gone forever. Computes the same three variants InstallPrompt does,
+ * minus the dismissal check.
+ */
+function InstallAppSection() {
+  const installAvailable = useSyncExternalStore(
+    subscribeInstallAvailability,
+    canInstall,
+    () => false,
+  );
+  const ios = isIosSafari();
+  const standalone = isStandalone();
+
+  let body = INSTALL_ANDROID_BODY;
+  let showButton = false;
+  if (standalone) {
+    body = INSTALL_DONE_BODY;
+  } else if (ios) {
+    body = INSTALL_IOS_BODY;
+  } else if (installAvailable) {
+    body = INSTALL_ANDROID_BODY;
+    showButton = true;
+  }
+
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.sectionHeading}>Install app</h2>
+      <p className={styles.disclaimer}>{body}</p>
+      {showButton ? (
+        <Button variant="primary" onClick={() => promptInstall()}>
+          Install app
+        </Button>
+      ) : null}
+    </section>
+  );
+}
+
+/**
  * Settings — Yearly limits, Parent names, then the sign-out control (D-14,
  * D-17). Sign-out clears only this device's local token and makes no server
  * call (D-09); the dialog body says so, at the moment of the action.
@@ -327,6 +372,7 @@ export function Settings() {
 
       <YearlyLimitsSection />
       <ParentNamesSection />
+      <InstallAppSection />
 
       <Button
         className={styles.signOut}

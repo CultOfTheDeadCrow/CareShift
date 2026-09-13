@@ -12,9 +12,10 @@ export default defineConfig({
       // next open/foreground. No "new version available" modal — this also
       // forces Workbox clientsClaim + skipWaiting to true.
       registerType: 'autoUpdate',
-      // The plugin registers the worker itself; 04-02 flips this to null when
-      // it takes registration over through the React useRegisterSW hook.
-      injectRegister: 'auto',
+      // src/platform/pwa.ts registers the worker itself through the React
+      // useRegisterSW hook — injectRegister must be null so the plugin does
+      // not also inject a second registration script.
+      injectRegister: null,
       includeAssets: ['favicon.svg', 'apple-touch-icon-180x180.png'],
       manifest: {
         name: 'CareShift',

@@ -1,0 +1,33 @@
+/*
+ * Visual shape copies ErrorCard exactly, recoloured to --color-success-text
+ * (04-UI-SPEC). Fixed floating card above the bottom nav.
+ */
+.toast {
+  position: fixed;
+  bottom: calc(var(--nav-h) + var(--space-md));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(var(--content-max) - var(--space-lg) * 2);
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  border: var(--border-w) solid var(--color-border);
+  border-inline-start: var(--focus-ring-width) solid var(--color-success-text);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  padding: var(--space-md);
+  cursor: pointer;
+}
+
+.toast :global(svg) {
+  color: var(--color-success-text);
+  flex-shrink: 0;
+}
+
+.message {
+  font-size: var(--text-body);
+  font-weight: var(--font-regular);
+  line-height: var(--leading-body);
+  color: var(--color-success-text);
+}
