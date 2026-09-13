@@ -16,9 +16,12 @@ import { useChildren } from '../hooks/useChildren';
 import { useEntries, useEntryMutations } from '../hooks/useEntries';
 import type { Entry } from '../hooks/useEntries';
 import { useParents } from '../hooks/useParents';
+import { useYearConfigs } from '../hooks/useYearConfigs';
 import { isActive } from '../lib/childDisplay';
 import { formatDateRange } from '../lib/entryDisplay';
 import { findOverlap } from '../lib/entryOverlap';
+import { findOverLimit } from '../lib/quota/overLimit';
+import { resolveYearConfig } from '../lib/quota/yearConfig';
 import { getLastUsed, setLastUsed } from '../platform/prefs';
 import type { EntryPatch } from '../schemas/entry';
 import styles from './Log.module.css';
@@ -40,6 +43,15 @@ const DELETE_FAILED =
 const OVERLAP_TITLE = 'This overlaps another sick day';
 const OVERLAP_CONFIRM = 'Save anyway';
 const OVERLAP_CANCEL = 'Go back';
+
+// UI-SPEC Copywriting Contract — verbatim (over-limit warning dialog, D-11 /
+// QUOTA-07). A second, single-purpose gate that runs after the overlap gate
+// above (03-UI-SPEC sequencing, Open Question 3) — never combined into one
+// dialog with two purposes. The confirm is a PRIMARY button, identical
+// semantic to the overlap dialog: proceeding is a normal, allowed action.
+const OVER_LIMIT_TITLE = 'This goes over a limit';
+const OVER_LIMIT_CONFIRM = 'Save anyway';
+const OVER_LIMIT_CANCEL = 'Go back';
 
 /** The partial patch for an edit — only the keys whose value actually changed
  *  (LOG-06, D-19). An unchanged field is never sent. */
@@ -101,12 +113,16 @@ export function Log() {
   const children = useChildren();
   const parents = useParents();
   const entries = useEntries();
+  const yearConfigs = useYearConfigs();
   const { add, edit, remove } = useEntryMutations();
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   // The clashing episode held while the overlap warning is open, plus the form
-  // values to replay if the parent chooses "Save anyway" (D-23 / D-25).
+  // values to replay if the parent chooses "Save anyway" (D-23 / D-25). The
+  // over-limit gate (QUOTA-07 / D-11) reuses this same "values waiting to be
+  // replayed" slot, since only one of the two dialogs is ever open at once.
   const [overlapHit, setOverlapHit] = useState<Entry | null>(null);
+  const [overLimitHit, setOverLimitHit] = useState<ReturnType<typeof findOverLimit>>(null);
   const [pendingValues, setPendingValues] = useState<EntryFormValues | null>(null);
 
   const activeChildren = (children.data ?? []).filter(isActive);
@@ -119,11 +135,13 @@ export function Log() {
   const loading =
     children.isPending ||
     parents.isPending ||
+    yearConfigs.isPending ||
     (mode === 'edit' && entries.isPending && entries.data === undefined);
 
   const failed =
     (children.isError && children.data === undefined) ||
     (parents.isError && parents.data === undefined) ||
+    (yearConfigs.isError && yearConfigs.data === undefined) ||
     (mode === 'edit' && entries.isError && entries.data === undefined) ||
     (mode === 'edit' &&
       !entries.isPending &&
@@ -178,9 +196,42 @@ export function Log() {
     );
   }
 
+  // The second, over-limit gate (QUOTA-07 / D-11) — runs after the overlap
+  // gate below, as its own separate check. Its candidate is the submitted
+  // values folded against the already-loaded entries list; it resolves the
+  // affected year's limits from the already-loaded year_configs list and
+  // performs no fetch of its own (D-03). On a hit, it opens the second dialog
+  // instead of mutating; otherwise it mutates directly.
+  function runOverLimitGateThenMutate(values: EntryFormValues) {
+    const limits = resolveYearConfig(
+      yearConfigs.data ?? [],
+      Number(values.startDate.slice(0, 4)),
+    );
+    const hit = findOverLimit(
+      {
+        id: editingEntry?.id,
+        childId: values.childId,
+        parentId: values.parentId,
+        startDate: values.startDate,
+        endDate: values.endDate,
+      },
+      entryList,
+      limits,
+    );
+    if (hit) {
+      resetActiveMutation();
+      setPendingValues(values);
+      setOverLimitHit(hit);
+      return;
+    }
+    runMutation(values);
+  }
+
   // The overlap check runs on both create and edit, after the form's schema
   // parse and date rules, before any mutation (D-25). Its only input is the
-  // already-loaded entries list — no extra query.
+  // already-loaded entries list — no extra query. The overlap check runs
+  // FIRST because it may send the user back to edit, which moots the
+  // over-limit question (03-UI-SPEC sequencing, Open Question 3).
   function handleSubmit(values: EntryFormValues) {
     const hit = findOverlap(
       {
@@ -197,7 +248,7 @@ export function Log() {
       setOverlapHit(hit);
       return;
     }
-    runMutation(values);
+    runOverLimitGateThenMutate(values);
   }
 
   function closeOverlap() {
@@ -206,10 +257,27 @@ export function Log() {
     setPendingValues(null);
   }
 
+  // Re-enters the gate chain rather than mutating directly, so a candidate
+  // that is both overlapping and over-limit shows the over-limit dialog after
+  // the overlap dialog is confirmed (03-UI-SPEC sequencing).
   function confirmOverlap() {
     const values = pendingValues;
     resetActiveMutation();
     setOverlapHit(null);
+    setPendingValues(null);
+    if (values) runOverLimitGateThenMutate(values);
+  }
+
+  function closeOverLimit() {
+    resetActiveMutation();
+    setOverLimitHit(null);
+    setPendingValues(null);
+  }
+
+  function confirmOverLimit() {
+    const values = pendingValues;
+    resetActiveMutation();
+    setOverLimitHit(null);
     setPendingValues(null);
     if (values) runMutation(values);
   }
@@ -218,6 +286,30 @@ export function Log() {
     ? `${parentList.find((p) => p.id === overlapHit.parentId)?.displayName ?? 'The other parent'} already logged ${
         (children.data ?? []).find((c) => c.id === overlapHit.childId)?.name ?? 'this child'
       } for ${formatDateRange(overlapHit.startDate, overlapHit.endDate)}. If this is the same illness, go back and edit that one instead of adding a new sick day.`
+    : null;
+
+  // The three body variants (03-UI-SPEC Copywriting Contract): per-child-only,
+  // cap-only, and both. Every figure printed comes from the hit — nothing is
+  // recomputed in the component (D-03). No copy here may frame a number as
+  // legal advice or entitlement (must_haves.prohibitions).
+  const overLimitBody = overLimitHit
+    ? (() => {
+        const parentName =
+          parentList.find((p) => p.id === overLimitHit.parentId)?.displayName ?? 'This parent';
+        const childName =
+          (children.data ?? []).find((c) => c.id === overLimitHit.childId)?.name ?? 'this child';
+        const { year, child, cap } = overLimitHit;
+        if (child && cap) {
+          return `This would put ${parentName} ${child.over} day(s) over ${childName}'s limit and ${cap.over} day(s) over the overall cap for ${year}. You can still save it.`;
+        }
+        if (child) {
+          return `${parentName}'s days for ${childName} in ${year} would reach ${child.used} of ${child.limit} — ${child.over} day(s) over the limit you set. You can still save it.`;
+        }
+        if (cap) {
+          return `${parentName}'s total days in ${year} would reach ${cap.used} of ${cap.limit} — ${cap.over} day(s) over the overall cap you set. You can still save it.`;
+        }
+        return null;
+      })()
     : null;
 
   function openDelete() {
@@ -298,6 +390,7 @@ export function Log() {
             children.refetch();
             parents.refetch();
             entries.refetch();
+            yearConfigs.refetch();
           }}
         >
           {LOAD_FAILED}
@@ -355,6 +448,17 @@ export function Log() {
         onCancel={closeOverlap}
       >
         {overlapBody}
+      </Dialog>
+
+      <Dialog
+        open={overLimitHit !== null}
+        title={OVER_LIMIT_TITLE}
+        confirmLabel={OVER_LIMIT_CONFIRM}
+        cancelLabel={OVER_LIMIT_CANCEL}
+        onConfirm={confirmOverLimit}
+        onCancel={closeOverLimit}
+      >
+        {overLimitBody}
       </Dialog>
     </main>
   );
