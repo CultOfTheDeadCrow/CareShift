@@ -99,6 +99,23 @@ export function EyeOff(props: IconProps) {
   );
 }
 
+/**
+ * The near-limit caution glyph (03-UI-SPEC "Warning" contract). A triangle
+ * outline with a vertical tick and a dot — the universal caution symbol,
+ * visually distinct from Check/Close at both 24px and 16px. Rendered at
+ * 16x16 inside QuotaStateMarker via a width/height override; always
+ * aria-hidden — the adjacent "near" text is the accessible content.
+ */
+export function Warning(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3.5 21.5 20h-19L12 3.5Z" />
+      <path d="M12 10v4" />
+      <path d="M12 17h.01" />
+    </Icon>
+  );
+}
+
 export function Archive(props: IconProps) {
   return (
     <Icon {...props}>

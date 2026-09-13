@@ -243,6 +243,120 @@ describe('Overview — archived-child card visibility (D-06, Task 2)', () => {
     renderOverview();
 
     await screen.findByText('Mila');
-    expect(screen.getByText('Jonas')).toBeInTheDocument();
+    expect(screen.getByText('Jonas (archived)')).toBeInTheDocument();
+  });
+
+  it("renders the archived child's title suffixed with \" (archived)\" (D-06, Task 2)", async () => {
+    h.listChildren.mockResolvedValue([
+      CHILDREN[0],
+      { ...CHILDREN[1], archivedAt: '2026-01-01' },
+    ]);
+    h.listEntries.mockResolvedValue([
+      makeEntry({ id: 'e9', childId: 'c2', parentId: 'p1', startDate: '2026-04-01', endDate: '2026-04-01' }),
+    ]);
+
+    renderOverview();
+
+    await screen.findByText('Mila');
+    expect(screen.getByText('Jonas (archived)')).toBeInTheDocument();
+  });
+});
+
+const SINGLE_CHILD: Child[] = [
+  {
+    id: 'c1',
+    name: 'Mila',
+    birthDate: null,
+    archivedAt: null,
+    createdAt: '2026-01-01 00:00:00.000Z',
+    updatedAt: '2026-01-01 00:00:00.000Z',
+  },
+];
+
+describe('Overview — quota state markers near/at_limit/over (D-04/D-07, Task 2)', () => {
+  it('renders "near" (and neither "at limit" nor an over label) for a parent at 12 of 15', async () => {
+    h.listChildren.mockResolvedValue(SINGLE_CHILD);
+    h.listEntries.mockResolvedValue([
+      makeEntry({ id: 'e1', childId: 'c1', parentId: 'p1', startDate: '2026-01-01', endDate: '2026-01-12' }),
+    ]);
+
+    renderOverview();
+
+    const title = await screen.findByText('Mila');
+    const card = title.closest('div')!;
+    expect(card).toHaveTextContent(/Anna.*12 \/ 15.*near/s);
+    expect(card).not.toHaveTextContent('at limit');
+    expect(card).not.toHaveTextContent(/\+\d+ over/);
+  });
+
+  it('renders "at limit" (not "near") for a parent at 15 of 15', async () => {
+    h.listChildren.mockResolvedValue(SINGLE_CHILD);
+    h.listEntries.mockResolvedValue([
+      makeEntry({ id: 'e1', childId: 'c1', parentId: 'p1', startDate: '2026-01-01', endDate: '2026-01-15' }),
+    ]);
+
+    renderOverview();
+
+    const title = await screen.findByText('Mila');
+    const card = title.closest('div')!;
+    expect(card).toHaveTextContent(/Anna.*15 \/ 15.*at limit/s);
+    expect(card).not.toHaveTextContent('near');
+  });
+
+  it('renders "+3 over" for a parent at 18 of 15', async () => {
+    h.listChildren.mockResolvedValue(SINGLE_CHILD);
+    h.listEntries.mockResolvedValue([
+      makeEntry({ id: 'e1', childId: 'c1', parentId: 'p1', startDate: '2026-01-01', endDate: '2026-01-18' }),
+    ]);
+
+    renderOverview();
+
+    const title = await screen.findByText('Mila');
+    const card = title.closest('div')!;
+    expect(card).toHaveTextContent(/Anna.*18 \/ 15.*\+3 over/s);
+  });
+
+  it('renders no marker text at all for a parent at 11 of 15 — QuotaStateMarker renders nothing for ok', async () => {
+    h.listChildren.mockResolvedValue(SINGLE_CHILD);
+    h.listEntries.mockResolvedValue([
+      makeEntry({ id: 'e1', childId: 'c1', parentId: 'p1', startDate: '2026-01-01', endDate: '2026-01-11' }),
+    ]);
+
+    renderOverview();
+
+    const title = await screen.findByText('Mila');
+    const card = title.closest('div')!;
+    expect(card).toHaveTextContent(/Anna.*11 \/ 15/s);
+    expect(card).not.toHaveTextContent('near');
+    expect(card).not.toHaveTextContent('at limit');
+    expect(card).not.toHaveTextContent(/\+\d+ over/);
+  });
+});
+
+describe('Overview — the Overall cap card renders last (D-06, Task 2)', () => {
+  it("shows each parent's total across children against 35, as the last card", async () => {
+    renderOverview();
+
+    await screen.findByText('Mila');
+    const capTitle = await screen.findByText('Overall cap');
+    const capCard = capTitle.closest('div')!;
+    expect(capCard).toHaveTextContent(/Anna.*6 \/ 35/s);
+    expect(capCard).toHaveTextContent(/Ben.*3 \/ 35/s);
+
+    const titles = screen.getAllByText(/^(Mila|Jonas|Overall cap)$/);
+    expect(titles[titles.length - 1]).toHaveTextContent('Overall cap');
+  });
+
+  it('keeps the Overall cap card last even when a per-child card is in the over state', async () => {
+    h.listChildren.mockResolvedValue([CHILDREN[0]]);
+    h.listEntries.mockResolvedValue([
+      makeEntry({ id: 'e1', childId: 'c1', parentId: 'p1', startDate: '2026-01-01', endDate: '2026-01-18' }),
+    ]);
+
+    renderOverview();
+
+    await screen.findByText('+3 over');
+    const titles = screen.getAllByText(/^(Mila|Overall cap)$/);
+    expect(titles[titles.length - 1]).toHaveTextContent('Overall cap');
   });
 });
