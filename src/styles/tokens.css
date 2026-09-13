@@ -70,6 +70,14 @@
    */
   --color-status-attention: #9a5b00;
 
+  /*
+   * Phase 3 — two derived alpha tokens (03-UI-SPEC "Color"). 12% alphas of the
+   * two already-reserved hues above; no third hue introduced (PROJECT.md
+   * D-20). Fill behind the `at_limit` / `over` quota state pills only.
+   */
+  --color-status-attention-bg: rgba(154, 91, 0, 0.12);
+  --color-destructive-bg: rgba(192, 54, 44, 0.12);
+
   /* --- Derived presentational tokens (not spacing, not type) --- */
   --radius-sm: 6px;
   --radius-md: 10px;
