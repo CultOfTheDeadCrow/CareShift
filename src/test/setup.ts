@@ -7,6 +7,25 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
 
+// jsdom does not implement matchMedia; src/platform/ios.ts's isStandalone()
+// (and every component that reaches it, e.g. InstallPrompt) would throw in
+// every test otherwise. The standard jsdom shim shape — individual tests
+// override `matches` where they need standalone mode.
+Object.defineProperty(window, 'matchMedia', {
+  writable: true,
+  configurable: true,
+  value: (query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  }),
+});
+
 afterEach(() => {
   cleanup();
 });

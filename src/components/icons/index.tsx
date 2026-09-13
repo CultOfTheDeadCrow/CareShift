@@ -145,6 +145,23 @@ export function OfflineIcon(props: IconProps) {
   );
 }
 
+/**
+ * The system share-sheet glyph (D-07, 04-UI-SPEC). An upward arrow above an
+ * open-topped rounded rectangle ("tray") — the standard iOS/Android share
+ * affordance, so the iOS instructional banner's icon matches what the parent
+ * will actually tap. Used decoratively (aria-hidden) in the iOS InstallPrompt
+ * banner.
+ */
+export function Share(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3v12" />
+      <path d="M8 7l4-4 4 4" />
+      <path d="M5 12v6.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V12" />
+    </Icon>
+  );
+}
+
 /* --- Navigation glyphs (bottom bar) --- */
 
 export function OverviewIcon(props: IconProps) {
