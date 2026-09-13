@@ -1,17 +1,21 @@
-import { useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { todayYmd } from '../api/dates';
 import type { Child, Entry } from '../api/types';
 import { Button } from '../components/Button';
 import { ErrorCard } from '../components/ErrorCard';
+import { NeedsAttentionList } from '../components/NeedsAttentionList';
 import { QuotaCard } from '../components/QuotaCard';
 import { SkeletonRow } from '../components/SkeletonRow';
+import { YearSwitcher } from '../components/YearSwitcher';
 import { useChildren } from '../hooks/useChildren';
 import { useEntries } from '../hooks/useEntries';
 import { useParents } from '../hooks/useParents';
 import { useYearConfigs } from '../hooks/useYearConfigs';
 import { isActive } from '../lib/childDisplay';
 import { buildOverview } from '../lib/quota/overview';
+import { overviewYearOptions } from '../lib/quota/yearOptions';
 import { resolveYearConfig } from '../lib/quota/yearConfig';
 import styles from './Overview.module.css';
 
@@ -31,12 +35,11 @@ function hasEpisodeInYear(child: Child, entries: Entry[], year: string): boolean
 }
 
 /**
- * The real quota screen (QUOTA-01/03/04, CONF-03). One `QuotaCard` per
- * relevant child, each listing both parents as `used / limit` for the
- * current calendar year — the limit always comes from a `year_configs` row
- * via `resolveYearConfig`, never a literal in code. The engine
- * (`src/lib/quota/`) performs all the arithmetic; this component only
- * renders its output (D-03).
+ * The real quota screen (QUOTA-01/03/04/05/06, CONF-03, ALERT-03/04). A year
+ * switcher drives every downstream derivation — the grid, the near/at-limit/
+ * over flags, and the needs-attention list all come from one `buildOverview`
+ * call for the selected year (D-10). The engine (`src/lib/quota/`) performs
+ * all the arithmetic; this component only renders its output (D-03).
  */
 export function Overview() {
   const navigate = useNavigate();
@@ -45,7 +48,10 @@ export function Overview() {
   const entries = useEntries();
   const yearConfigs = useYearConfigs();
 
-  const year = todayYmd().slice(0, 4);
+  const currentYear = todayYmd().slice(0, 4);
+  // Defaults to the current calendar year on every load — no persisted
+  // last-viewed year (D-09/QUOTA-06, Pitfall 6: 1 January is a non-event).
+  const [selectedYear, setSelectedYear] = useState<string>(currentYear);
 
   const loading =
     children.isPending || parents.isPending || entries.isPending || yearConfigs.isPending;
@@ -64,16 +70,21 @@ export function Overview() {
   }
 
   const entryList = entries.data ?? [];
+  const configList = yearConfigs.data ?? [];
   const cardChildren = (children.data ?? []).filter(
-    (child) => isActive(child) || hasEpisodeInYear(child, entryList, year),
+    (child) => isActive(child) || hasEpisodeInYear(child, entryList, selectedYear),
   );
 
-  const limits = resolveYearConfig(yearConfigs.data ?? [], Number(year));
+  // The switcher's own option list always keys off today's real year, not
+  // the currently-viewed one — switching years never changes what's
+  // switchable (D-09).
+  const availableYears = overviewYearOptions(entryList, configList, currentYear);
+  const limits = resolveYearConfig(configList, Number(selectedYear));
   const model = buildOverview({
     entries: entryList,
     children: cardChildren,
     parents: parents.data ?? [],
-    year,
+    year: selectedYear,
     limits,
   });
 
@@ -106,6 +117,21 @@ export function Overview() {
             Log sick day
           </Button>
 
+          <YearSwitcher
+            year={selectedYear}
+            availableYears={availableYears}
+            onChange={setSelectedYear}
+          />
+
+          {!loading && !failed && limits?.isInherited ? (
+            <p className={styles.inheritedNote}>
+              {`Showing ${limits.sourceYear}'s limits — `}
+              <Link to="/settings" className={styles.inheritedLink}>
+                {`set ${selectedYear}'s in Settings`}
+              </Link>
+            </p>
+          ) : null}
+
           {loading ? (
             <div className={styles.grid}>
               <SkeletonRow />
@@ -115,36 +141,40 @@ export function Overview() {
           ) : failed ? (
             <ErrorCard onRetry={retryAll}>{LOAD_FAILED}</ErrorCard>
           ) : (
-            <div className={styles.grid}>
-              {model.childCards.map((card) => (
+            <>
+              <div className={styles.grid}>
+                {model.childCards.map((card) => (
+                  <QuotaCard
+                    key={card.childId}
+                    title={card.childName}
+                    muted={card.archived}
+                    rows={card.cells.map((cell) => ({
+                      id: cell.parentId,
+                      label: cell.parentName,
+                      used: cell.used,
+                      limit: cell.limit,
+                      state: cell.state,
+                      over: cell.over,
+                    }))}
+                  />
+                ))}
+                {/* The overall-cap card always renders last (D-06), never
+                    reordered by any card's state. */}
                 <QuotaCard
-                  key={card.childId}
-                  title={card.childName}
-                  muted={card.archived}
-                  rows={card.cells.map((cell) => ({
-                    id: cell.parentId,
-                    label: cell.parentName,
-                    used: cell.used,
-                    limit: cell.limit,
-                    state: cell.state,
-                    over: cell.over,
+                  title="Overall cap"
+                  rows={model.capByParent.map((row) => ({
+                    id: row.parentId,
+                    label: row.parentName,
+                    used: row.used,
+                    limit: row.cap,
+                    state: row.state,
+                    over: row.over,
                   }))}
                 />
-              ))}
-              {/* The overall-cap card always renders last (D-06), never
-                  reordered by any card's state. */}
-              <QuotaCard
-                title="Overall cap"
-                rows={model.capByParent.map((row) => ({
-                  id: row.parentId,
-                  label: row.parentName,
-                  used: row.used,
-                  limit: row.cap,
-                  state: row.state,
-                  over: row.over,
-                }))}
-              />
-            </div>
+              </div>
+
+              <NeedsAttentionList rows={model.attention} />
+            </>
           )}
         </>
       )}
