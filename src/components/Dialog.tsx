@@ -16,6 +16,12 @@ export interface DialogProps {
   /** Whether the confirm button is `primary` (default) or `destructive`. */
   confirmVariant?: 'primary' | 'destructive';
   confirmInFlight?: boolean;
+  /** Disables the confirm button without changing its label — distinct from
+   *  `confirmInFlight`, which shows an in-flight state. Used by the offline
+   *  mutation gate (PWA-03) to block a mutation-firing confirm action (e.g.
+   *  the /children archive dialog) while offline; Cancel is never affected,
+   *  and every other Dialog usage is unaffected by default (`false`). */
+  confirmDisabled?: boolean;
 }
 
 const FOCUSABLE =
@@ -31,6 +37,7 @@ export function Dialog({
   onCancel,
   confirmVariant = 'primary',
   confirmInFlight = false,
+  confirmDisabled = false,
 }: DialogProps) {
   const panelRef = useRef<HTMLDivElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -118,6 +125,7 @@ export function Dialog({
             variant={confirmVariant}
             fullWidth
             onClick={onConfirm}
+            disabled={confirmDisabled}
             inFlight={confirmInFlight}
           >
             {confirmLabel}

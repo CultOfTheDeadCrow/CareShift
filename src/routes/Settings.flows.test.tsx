@@ -6,6 +6,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act } from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -95,6 +96,16 @@ const ENTRY_2027: Entry = makeEntry({
   endDate: '2027-02-01',
 });
 
+// The offline mutation gate (PWA-03). Stub the connectivity signal and
+// dispatch the real browser event so useOnlineStatus() picks it up, mirroring
+// the convention already established in useOnlineStatus.test.ts.
+function setOnline(value: boolean) {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => value });
+  act(() => {
+    window.dispatchEvent(new Event(value ? 'online' : 'offline'));
+  });
+}
+
 /** A tiny sibling consumer of useParents, used only to prove a rename
  *  propagates to every other consumer of the hook (D-17). */
 function ParentNameConsumer() {
@@ -167,6 +178,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers();
+  setOnline(true);
 });
 
 describe('Settings — screen order (Task 2)', () => {
@@ -464,5 +476,70 @@ describe('Settings — Install app section (D-08, Task 3)', () => {
     expect(bodyText.indexOf('Yearly limits')).toBeLessThan(bodyText.indexOf('Parent names'));
     expect(bodyText.indexOf('Parent names')).toBeLessThan(bodyText.indexOf('Install app'));
     expect(bodyText.indexOf('Install app')).toBeLessThan(bodyText.indexOf('Sign out'));
+  });
+});
+
+describe('PWA-03 — offline mutation gate on /settings', () => {
+  const OFFLINE_GATE_TEXT = "You're offline — connect to make changes.";
+
+  it('disables Save limits and Save names while offline, showing the gate copy for each section', async () => {
+    setOnline(false);
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    expect(screen.getByRole('button', { name: 'Save limits' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save names' })).toBeDisabled();
+    expect(screen.getAllByText(OFFLINE_GATE_TEXT)).toHaveLength(2);
+  });
+
+  it('does not call upsertYearConfig or renameParent when the disabled controls are activated while offline', async () => {
+    setOnline(false);
+    const user = userEvent.setup();
+    renderSettings();
+    await screen.findByLabelText('Per-child limit');
+
+    await user.click(screen.getByRole('button', { name: 'Save limits' }));
+    await user.click(screen.getByRole('button', { name: 'Save names' }));
+
+    expect(h.upsertYearConfig).not.toHaveBeenCalled();
+    expect(h.renameParent).not.toHaveBeenCalled();
+  });
+
+  it('keeps sign-out enabled while offline', async () => {
+    setOnline(false);
+    renderSettings();
+    await screen.findByLabelText('Per-child limit');
+    expect(screen.getByRole('button', { name: 'Sign out' })).not.toBeDisabled();
+  });
+
+  it('keeps the Install app button enabled while offline', async () => {
+    h.canInstall.mockReturnValue(true);
+    setOnline(false);
+    renderSettings();
+    await screen.findByLabelText('Per-child limit');
+    expect(screen.getByRole('button', { name: 'Install app' })).not.toBeDisabled();
+  });
+
+  it('keeps the year switcher usable while offline', async () => {
+    h.listEntries.mockResolvedValue([ENTRY_2027]);
+    setOnline(false);
+    const user = userEvent.setup();
+    renderSettings();
+    await screen.findByLabelText('Per-child limit');
+
+    await user.click(screen.getByRole('button', { name: 'Next year' }));
+    expect(
+      await screen.findByText(
+        "These are 2026's numbers, carried forward. Save to set 2027's limits.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('enables both save controls and hides the gate copy while online', async () => {
+    renderSettings();
+    await screen.findByLabelText('Per-child limit');
+    expect(screen.getByRole('button', { name: 'Save limits' })).not.toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Save names' })).not.toBeDisabled();
+    expect(screen.queryByText(OFFLINE_GATE_TEXT)).not.toBeInTheDocument();
   });
 });
