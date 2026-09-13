@@ -7,7 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Entry } from '../api/types';
 import type { Child, Parent } from '../api/types';
@@ -62,6 +62,14 @@ const YEAR_CONFIGS_2026: YearConfig[] = [
 ];
 
 const DOT = '·';
+
+// The offline mutation gate (PWA-03). Stub the connectivity signal and
+// dispatch the real browser event so useOnlineStatus() picks it up, mirroring
+// the convention already established in useOnlineStatus.test.ts.
+function setOnline(value: boolean) {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => value });
+  window.dispatchEvent(new Event(value ? 'online' : 'offline'));
+}
 
 const CHILDREN: Child[] = [
   {
@@ -180,6 +188,10 @@ beforeEach(() => {
     h.store.entries[idx] = updated;
     return updated;
   });
+});
+
+afterEach(() => {
+  setOnline(true);
 });
 
 async function fillCreateForm(opts: {
@@ -639,5 +651,67 @@ describe('QUOTA-07 / D-11 — the over-limit save gate', () => {
         "This would put Mum 1 day(s) over Mila's limit and 1 day(s) over the overall cap for 2026. You can still save it.",
       ),
     ).toBeInTheDocument();
+  });
+});
+
+describe('PWA-03 — offline mutation gate on /log save control', () => {
+  const OFFLINE_GATE_TEXT = "You're offline — connect to make changes.";
+
+  it('disables the save control and shows the offline gate copy while offline', async () => {
+    setOnline(false);
+    renderApp(['/log']);
+
+    const save = await screen.findByRole('button', { name: 'Save sick day' });
+    expect(save).toBeDisabled();
+    expect(screen.getByText(OFFLINE_GATE_TEXT)).toBeInTheDocument();
+  });
+
+  it('does not call create when the disabled save control is clicked while offline', async () => {
+    setOnline(false);
+    renderApp(['/log']);
+
+    const save = await screen.findByRole('button', { name: 'Save sick day' });
+    fireEvent.click(save);
+    expect(h.createEntry).not.toHaveBeenCalled();
+  });
+
+  it('enables the save control and hides the gate copy while online', async () => {
+    renderApp(['/log']);
+
+    const save = await screen.findByRole('button', { name: 'Save sick day' });
+    expect(save).not.toBeDisabled();
+    expect(screen.queryByText(OFFLINE_GATE_TEXT)).not.toBeInTheDocument();
+  });
+
+  it('keeps typed values and re-enables the save control without auto-submitting when connectivity returns mid-edit', async () => {
+    renderApp(['/log']);
+    await fillCreateForm({ child: 'Mila', parent: 'Mum', firstDay: '2026-05-01' });
+
+    setOnline(false);
+    const save = await screen.findByRole('button', { name: 'Save sick day' });
+    expect(save).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Mila' })).toBeChecked();
+    expect(screen.getByLabelText(/First day/)).toHaveValue('2026-05-01');
+
+    setOnline(true);
+    expect(screen.getByRole('button', { name: 'Save sick day' })).not.toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Mila' })).toBeChecked();
+    expect(screen.getByLabelText(/First day/)).toHaveValue('2026-05-01');
+    expect(h.createEntry).not.toHaveBeenCalled();
+  });
+
+  it('does not render the save-failure copy alongside the offline gate copy', async () => {
+    h.createEntry.mockRejectedValueOnce(new Error('network down'));
+    const user = userEvent.setup();
+    renderApp(['/log']);
+    await fillCreateForm({ child: 'Mila', parent: 'Mum', firstDay: '2026-05-01' });
+    await user.click(screen.getByRole('button', { name: 'Save sick day' }));
+    await screen.findByText("Couldn't save. Check your connection and try again.");
+
+    setOnline(false);
+    expect(screen.getByText(OFFLINE_GATE_TEXT)).toBeInTheDocument();
+    expect(
+      screen.queryByText("Couldn't save. Check your connection and try again."),
+    ).not.toBeInTheDocument();
   });
 });
