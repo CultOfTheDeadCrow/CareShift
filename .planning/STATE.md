@@ -1,18 +1,18 @@
 ---
 gsd_state_version: 1.0
-current_phase: 4
+current_phase: 04
 current_phase_name: Home-Screen App, Offline Viewing & Year Summary
-status: planning
-stopped_at: Phase 4 context gathered
-last_updated: "2026-09-13T10:10:45.832Z"
+status: executing
+stopped_at: Phase 4 planned and verified (4 plans, plan-checker PASSED); ready to execute
+last_updated: "2026-09-13T11:26:55.282Z"
 last_activity: 2026-09-13
-last_activity_desc: Phase 4 context gathered via discuss-phase; user chose to defer Phase 1's VPS-deploy follow-up
-state_head: 10bdd5663f81d37f79ad0898a8144ac320828595
+last_activity_desc: Phase 04 execution started
+state_head: aa4799cd5543364576ce815edab4a9703732ad08
 progress:
   total_phases: 4
   completed_phases: 1
-  total_plans: 11
-  completed_plans: 11
+  total_plans: 15
+  completed_plans: 12
   percent: 25
 ---
 
@@ -23,16 +23,16 @@ progress:
 See: .planning/PROJECT.md (updated 2026-09-13)
 
 **Core value:** At any moment, each parent can see how many Kinderkrankentage they have left — per child and against their per-parent cap — so they never unknowingly exceed the entitlement and can decide who claims a given sick day.
-**Current focus:** Phase 4 — Home-Screen App, Offline Viewing & Year Summary. Context gathered 2026-09-13; ready to plan. (Phase 1's deferred VPS-deploy follow-up is still open but was explicitly deferred by the user in favor of Phase 4 — see Blockers/Concerns. `phase.complete`'s "next phase" resolver will keep pointing at Phase 1 until that checkbox is addressed; this is expected, not a bug.)
+**Current focus:** Phase 04 — Home-Screen App, Offline Viewing & Year Summary
 
 ## Current Position
 
-Phase: 4 — Home-Screen App, Offline Viewing & Year Summary
-Plan: Not started
-Status: Context gathered, ready to plan
-Last activity: 2026-09-13 — Phase 4 context gathered (discuss-phase: offline/staleness indicator, update rollout, install prompt UX)
+Phase: 04 (Home-Screen App, Offline Viewing & Year Summary) — EXECUTING
+Plan: 2 of 4
+Status: Ready to execute
+Last activity: 2026-09-13 — Phase 04 execution started
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [███░░░░░░░] 25%
 
 ## Performance Metrics
 
@@ -122,9 +122,9 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-13T10:10:45.772Z
-Stopped at: Phase 4 context gathered
-Resume file: .planning/phases/04-home-screen-app-offline-viewing-year-summary/04-CONTEXT.md
+Last session: 2026-09-13T11:04:44.681Z
+Stopped at: Phase 4 planned and verified (4 plans, plan-checker PASSED); ready to execute
+Resume file: .planning/phases/04-home-screen-app-offline-viewing-year-summary/04-01-PLAN.md
 
 Phase 3 closed out 2026-09-13:
 
