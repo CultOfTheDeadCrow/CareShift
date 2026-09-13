@@ -1,0 +1,370 @@
+// Rendered-flow tests for the Settings screen's "Yearly limits" and "Parent
+// names" sections (CONF-01..04, D-14, D-16, D-17). The PocketBase layer is
+// mocked at the src/api/ seam; components are wrapped in the app's real
+// providers (a test QueryClient + MemoryRouter), mirroring
+// Overview.flows.test.tsx's harness.
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { Entry, Parent, YearConfig } from '../api/types';
+
+const h = vi.hoisted(() => ({
+  store: { parents: [] as Parent[] },
+  listEntries: vi.fn(),
+  listParents: vi.fn(),
+  getYearConfig: vi.fn(),
+  listYearConfigs: vi.fn(),
+  upsertYearConfig: vi.fn(),
+  renameParent: vi.fn(),
+  logout: vi.fn(),
+}));
+
+vi.mock('../api/entries', () => ({
+  listEntries: h.listEntries,
+  createEntry: vi.fn(),
+  updateEntry: vi.fn(),
+  deleteEntry: vi.fn(),
+}));
+
+vi.mock('../api/config', () => ({
+  listParents: h.listParents,
+  getYearConfig: h.getYearConfig,
+  listYearConfigs: h.listYearConfigs,
+  upsertYearConfig: h.upsertYearConfig,
+  renameParent: h.renameParent,
+}));
+
+vi.mock('../api/auth', () => ({
+  logout: h.logout,
+  getSession: vi.fn(() => null),
+}));
+
+import { useParents } from '../hooks/useParents';
+import { Settings } from './Settings';
+
+const PARENTS: Parent[] = [
+  { id: 'p1', displayName: 'Parent 1' },
+  { id: 'p2', displayName: 'Parent 2' },
+];
+
+// A 2026 own-row plus an in-year-2027 episode so 2027 is selectable via the
+// year switcher's D-09 union without a config row of its own — the case that
+// exercises the D-16 inherited-fallback prefill and the carried-forward note.
+const YEAR_CONFIGS_2026: YearConfig[] = [
+  { id: 'yc2026', year: 2026, perChildLimit: 15, perParentCap: 35 },
+];
+
+function makeEntry(over: Partial<Entry>): Entry {
+  return {
+    id: 'e',
+    childId: 'c1',
+    parentId: 'p1',
+    startDate: '2026-01-01',
+    endDate: '2026-01-01',
+    noteStatus: 'not_needed',
+    submissionStatus: 'not_submitted',
+    comment: null,
+    createdAt: '2026-01-01 00:00:00.000Z',
+    updatedAt: '2026-01-01 00:00:00.000Z',
+    ...over,
+  };
+}
+
+const ENTRY_2027: Entry = makeEntry({
+  id: 'e2027',
+  startDate: '2027-02-01',
+  endDate: '2027-02-01',
+});
+
+/** A tiny sibling consumer of useParents, used only to prove a rename
+ *  propagates to every other consumer of the hook (D-17). */
+function ParentNameConsumer() {
+  const { data } = useParents();
+  return <div data-testid="consumer">{data?.[0]?.displayName ?? ''}</div>;
+}
+
+function renderSettings({ withConsumer = false }: { withConsumer?: boolean } = {}) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/settings']}>
+        {withConsumer ? <ParentNameConsumer /> : null}
+        <Settings />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  // Freeze "today" at 2026-06-15 (mirrors Overview.flows.test.tsx) so
+  // todayYmd().slice(0, 4) always resolves to the fixture year regardless of
+  // the host clock. Only Date is faked, not timers, so testing-library's
+  // findBy*/waitFor polling still advances on real timers.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-06-15T12:00:00'));
+
+  for (const fn of [
+    h.listEntries,
+    h.listParents,
+    h.getYearConfig,
+    h.listYearConfigs,
+    h.upsertYearConfig,
+    h.renameParent,
+    h.logout,
+  ]) {
+    fn.mockReset();
+  }
+
+  h.store.parents = PARENTS.map((p) => ({ ...p }));
+  h.listParents.mockImplementation(async () => h.store.parents.map((p) => ({ ...p })));
+  h.renameParent.mockImplementation(async (parentId: string, displayName: unknown) => {
+    const updated: Parent = { id: parentId, displayName: String(displayName).trim() };
+    const idx = h.store.parents.findIndex((p) => p.id === parentId);
+    if (idx !== -1) h.store.parents[idx] = updated;
+    return updated;
+  });
+  h.listEntries.mockResolvedValue([]);
+  h.listYearConfigs.mockResolvedValue(YEAR_CONFIGS_2026);
+  h.getYearConfig.mockResolvedValue(YEAR_CONFIGS_2026[0]);
+  h.upsertYearConfig.mockImplementation(
+    async (year: number, input: { perChildLimit: number; perParentCap: number }) => ({
+      id: `yc${year}`,
+      year,
+      ...input,
+    }),
+  );
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('Settings — screen order (Task 2)', () => {
+  it('renders Yearly limits, then Parent names, then the existing sign-out control', async () => {
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    const bodyText = document.body.textContent ?? '';
+    expect(bodyText.indexOf('Yearly limits')).toBeLessThan(bodyText.indexOf('Parent names'));
+    expect(bodyText.indexOf('Parent names')).toBeLessThan(bodyText.indexOf('Sign out'));
+  });
+});
+
+describe('Settings — Yearly limits section layout', () => {
+  it('renders the year switcher and the two fields with their helper text, in fixed order', async () => {
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    expect(screen.getByRole('group', { name: 'Selected year' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Days each parent can take per child, per year.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText('Total days each parent can take across all children, per year.'),
+    ).toBeInTheDocument();
+
+    const bodyText = document.body.textContent ?? '';
+    expect(bodyText.indexOf('Per-child limit')).toBeLessThan(bodyText.indexOf('Overall cap'));
+  });
+
+  it('prefills both inputs from the selected year’s config row', async () => {
+    renderSettings();
+
+    expect(await screen.findByLabelText('Per-child limit')).toHaveValue(15);
+    expect(screen.getByLabelText('Overall cap')).toHaveValue(35);
+  });
+});
+
+describe('Settings — CONF-04 not-legal-advice disclaimer', () => {
+  const DISCLAIMER =
+    "These numbers are yours to set. CareShift doesn't give legal advice about how many days you're entitled to.";
+
+  it('renders for a year with its own config row', async () => {
+    renderSettings();
+    await screen.findByLabelText('Per-child limit');
+    expect(screen.getByText(DISCLAIMER)).toBeInTheDocument();
+  });
+
+  it('renders for an inherited year with the same wording', async () => {
+    h.listYearConfigs.mockResolvedValue([{ id: 'yc2025', year: 2025, perChildLimit: 10, perParentCap: 20 }]);
+    h.getYearConfig.mockResolvedValue(null);
+
+    renderSettings();
+    await screen.findByLabelText('Per-child limit');
+    expect(screen.getByText(DISCLAIMER)).toBeInTheDocument();
+  });
+});
+
+describe('Settings — CONF-03 inherited-year prefill and carried-forward note', () => {
+  it('selecting a year with no row of its own prefills from the prior year and shows the carried-forward note', async () => {
+    h.listEntries.mockResolvedValue([ENTRY_2027]);
+    const user = userEvent.setup();
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    await user.click(screen.getByRole('button', { name: 'Next year' }));
+
+    expect(
+      await screen.findByText("These are 2026's numbers, carried forward. Save to set 2027's limits."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Per-child limit')).toHaveValue(15);
+    expect(screen.getByLabelText('Overall cap')).toHaveValue(35);
+  });
+});
+
+describe('Settings — Save limits (CONF-01, CONF-02)', () => {
+  it('calls the upsert exactly once with the selected year and the two edited numbers; shows Saving… while in flight; then the success banner', async () => {
+    const user = userEvent.setup();
+    let resolveUpsert: (value: YearConfig) => void = () => {};
+    h.upsertYearConfig.mockImplementation(
+      () => new Promise<YearConfig>((resolve) => { resolveUpsert = resolve; }),
+    );
+
+    renderSettings();
+    await screen.findByLabelText('Per-child limit');
+
+    await user.clear(screen.getByLabelText('Per-child limit'));
+    await user.type(screen.getByLabelText('Per-child limit'), '12');
+    await user.clear(screen.getByLabelText('Overall cap'));
+    await user.type(screen.getByLabelText('Overall cap'), '30');
+    await user.click(screen.getByRole('button', { name: 'Save limits' }));
+
+    expect(h.upsertYearConfig).toHaveBeenCalledTimes(1);
+    expect(h.upsertYearConfig).toHaveBeenCalledWith(2026, { perChildLimit: 12, perParentCap: 30 });
+    expect(screen.getByRole('button', { name: 'Saving…' })).toBeInTheDocument();
+
+    resolveUpsert({ id: 'yc2026', year: 2026, perChildLimit: 12, perParentCap: 30 });
+    expect(await screen.findByText('Limits saved for 2026.')).toBeInTheDocument();
+  });
+
+  it('saving 2027’s limits issues no call referencing 2026', async () => {
+    h.listEntries.mockResolvedValue([ENTRY_2027]);
+    const user = userEvent.setup();
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    await user.click(screen.getByRole('button', { name: 'Next year' }));
+    await screen.findByText("These are 2026's numbers, carried forward. Save to set 2027's limits.");
+
+    await user.click(screen.getByRole('button', { name: 'Save limits' }));
+
+    await waitFor(() => expect(h.upsertYearConfig).toHaveBeenCalledTimes(1));
+    expect(h.upsertYearConfig).toHaveBeenCalledWith(2027, { perChildLimit: 15, perParentCap: 35 });
+    for (const call of h.upsertYearConfig.mock.calls) {
+      expect(call[0]).not.toBe(2026);
+    }
+  });
+
+  it('clearing a number input and saving shows the validation message and calls no mutation', async () => {
+    const user = userEvent.setup();
+    renderSettings();
+    await screen.findByLabelText('Per-child limit');
+
+    await user.clear(screen.getByLabelText('Per-child limit'));
+    await user.click(screen.getByRole('button', { name: 'Save limits' }));
+
+    expect(
+      await screen.findByText('Enter a whole number from 0 to 366.'),
+    ).toBeInTheDocument();
+    expect(h.upsertYearConfig).not.toHaveBeenCalled();
+  });
+
+  it('a rejected save renders the inline failure message and keeps the edited values', async () => {
+    const user = userEvent.setup();
+    h.upsertYearConfig.mockRejectedValue(new Error('network down'));
+
+    renderSettings();
+    await screen.findByLabelText('Per-child limit');
+
+    await user.clear(screen.getByLabelText('Per-child limit'));
+    await user.type(screen.getByLabelText('Per-child limit'), '9');
+    await user.click(screen.getByRole('button', { name: 'Save limits' }));
+
+    expect(
+      await screen.findByText("Couldn't save. Check your connection and try again."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Per-child limit')).toHaveValue(9);
+  });
+});
+
+describe('Settings — Parent names section', () => {
+  it('renders First parent and Second parent prefilled with the current display names, in row order', async () => {
+    renderSettings();
+
+    expect(await screen.findByLabelText('First parent')).toHaveValue('Parent 1');
+    expect(screen.getByLabelText('Second parent')).toHaveValue('Parent 2');
+  });
+
+  it('Save names calls rename twice, once per parent, and shows the success banner', async () => {
+    const user = userEvent.setup();
+    renderSettings();
+
+    await user.clear(await screen.findByLabelText('First parent'));
+    await user.type(screen.getByLabelText('First parent'), 'Anna');
+    await user.clear(screen.getByLabelText('Second parent'));
+    await user.type(screen.getByLabelText('Second parent'), 'Ben');
+    await user.click(screen.getByRole('button', { name: 'Save names' }));
+
+    await waitFor(() => expect(h.renameParent).toHaveBeenCalledTimes(2));
+    expect(h.renameParent).toHaveBeenCalledWith('p1', 'Anna');
+    expect(h.renameParent).toHaveBeenCalledWith('p2', 'Ben');
+    expect(await screen.findByText('Names updated.')).toBeInTheDocument();
+  });
+
+  it('a one-of-two rename failure reverts only the failed field and shows its own error there', async () => {
+    h.renameParent.mockImplementation(async (parentId: string, displayName: unknown) => {
+      if (parentId === 'p2') throw new Error('save failed');
+      const updated: Parent = { id: parentId, displayName: String(displayName).trim() };
+      h.store.parents[0] = updated;
+      return updated;
+    });
+
+    const user = userEvent.setup();
+    renderSettings();
+
+    await user.clear(await screen.findByLabelText('First parent'));
+    await user.type(screen.getByLabelText('First parent'), 'Anna');
+    await user.clear(screen.getByLabelText('Second parent'));
+    await user.type(screen.getByLabelText('Second parent'), 'Ben');
+    await user.click(screen.getByRole('button', { name: 'Save names' }));
+
+    expect(
+      await screen.findByText("Couldn't save. Check your connection and try again."),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Second parent')).toHaveValue('Parent 2');
+    expect(screen.getByLabelText('First parent')).toHaveValue('Anna');
+    expect(screen.queryByText('Names updated.')).not.toBeInTheDocument();
+  });
+
+  it('a successful rename propagates to another rendered consumer of useParents', async () => {
+    const user = userEvent.setup();
+    renderSettings({ withConsumer: true });
+
+    await waitFor(() => expect(screen.getByTestId('consumer')).toHaveTextContent('Parent 1'));
+
+    await user.clear(screen.getByLabelText('First parent'));
+    await user.type(screen.getByLabelText('First parent'), 'Annika');
+    await user.clear(screen.getByLabelText('Second parent'));
+    await user.type(screen.getByLabelText('Second parent'), 'Ben');
+    await user.click(screen.getByRole('button', { name: 'Save names' }));
+
+    await waitFor(() => expect(screen.getByTestId('consumer')).toHaveTextContent('Annika'));
+  });
+
+  it('emptying a parent-name field and saving shows "Enter a name." for that field only, and calls no rename', async () => {
+    const user = userEvent.setup();
+    renderSettings();
+
+    await user.clear(await screen.findByLabelText('First parent'));
+    await user.click(screen.getByRole('button', { name: 'Save names' }));
+
+    expect(await screen.findByText('Enter a name.')).toBeInTheDocument();
+    expect(screen.queryAllByText('Enter a name.')).toHaveLength(1);
+    expect(h.renameParent).not.toHaveBeenCalled();
+  });
+});

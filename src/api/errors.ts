@@ -31,17 +31,27 @@ function parse(e: unknown): ParsedError | null {
 }
 
 /**
- * True for the rejection a retried create produces when the client-supplied id
- * is already taken — status 400 with a per-field error under `data.id`. The
- * observed code is `validation_not_unique` (deploy/README.md); the broader
- * "any 400 carrying a data.id error" shape is accepted too so a PocketBase
- * version drift degrades to a correct retry rather than a thrown error
- * (01-RESEARCH.md Assumption A4).
+ * True for a rejection carrying a per-field "not unique" style validation
+ * error on `field` — status 400 with a per-field error under `data.<field>`.
+ * The broader "any 400 carrying a data.<field> error" shape is accepted
+ * (rather than matching the specific `validation_not_unique` code) so a
+ * PocketBase version drift degrades to a correct retry rather than a thrown
+ * error (01-RESEARCH.md Assumption A4; extended to the `year` field by
+ * 03-RESEARCH Assumption A4, closed live in 03-05 Task 3).
  */
-export function isDuplicateId(e: unknown): boolean {
+export function isDuplicateField(e: unknown, field: string): boolean {
   const err = parse(e);
   if (!err || err.status !== 400 || !err.fieldErrors) return false;
-  return Boolean(err.fieldErrors.id);
+  return Boolean(err.fieldErrors[field]);
+}
+
+/**
+ * True for the rejection a retried create produces when the client-supplied id
+ * is already taken — status 400 with a per-field error under `data.id`. The
+ * observed code is `validation_not_unique` (deploy/README.md).
+ */
+export function isDuplicateId(e: unknown): boolean {
+  return isDuplicateField(e, 'id');
 }
 
 /**
