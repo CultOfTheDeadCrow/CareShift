@@ -3,11 +3,11 @@
 // mocked at the src/api/ seam; components are wrapped in the app's real
 // providers (a test QueryClient + MemoryRouter), mirroring
 // Overview.flows.test.tsx's harness.
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Entry, Parent, YearConfig } from '../api/types';
@@ -113,6 +113,27 @@ function ParentNameConsumer() {
   return <div data-testid="consumer">{data?.[0]?.displayName ?? ''}</div>;
 }
 
+/** Surfaces the current route location for navigation assertions (Task 3),
+ *  mirroring Overview.flows.test.tsx's LocationDisplay. */
+function LocationDisplay() {
+  const loc = useLocation();
+  return <div data-testid="loc">{loc.pathname + loc.search}</div>;
+}
+
+/** Scopes queries to the "Yearly limits" section specifically — Task 3 adds
+ *  a second YearSwitcher (Year summary), so an unscoped `getByRole('button',
+ *  { name: 'Next year' })` would match two elements. */
+function yearlyLimitsSection() {
+  const heading = screen.getByRole('heading', { name: 'Yearly limits' });
+  return within(heading.closest('section') as HTMLElement);
+}
+
+/** Scopes queries to the "Year summary" section (Task 3). */
+function yearSummarySection() {
+  const heading = screen.getByRole('heading', { name: 'Year summary' });
+  return within(heading.closest('section') as HTMLElement);
+}
+
 function renderSettings({ withConsumer = false }: { withConsumer?: boolean } = {}) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -121,6 +142,7 @@ function renderSettings({ withConsumer = false }: { withConsumer?: boolean } = {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/settings']}>
         {withConsumer ? <ParentNameConsumer /> : null}
+        <LocationDisplay />
         <Settings />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -197,7 +219,7 @@ describe('Settings — Yearly limits section layout', () => {
     renderSettings();
 
     await screen.findByLabelText('Per-child limit');
-    expect(screen.getByRole('group', { name: 'Selected year' })).toBeInTheDocument();
+    expect(yearlyLimitsSection().getByRole('group', { name: 'Selected year' })).toBeInTheDocument();
     expect(
       screen.getByText('Days each parent can take per child, per year.'),
     ).toBeInTheDocument();
@@ -244,7 +266,7 @@ describe('Settings — CONF-03 inherited-year prefill and carried-forward note',
     renderSettings();
 
     await screen.findByLabelText('Per-child limit');
-    await user.click(screen.getByRole('button', { name: 'Next year' }));
+    await user.click(yearlyLimitsSection().getByRole('button', { name: 'Next year' }));
 
     expect(
       await screen.findByText("These are 2026's numbers, carried forward. Save to set 2027's limits."),
@@ -285,7 +307,7 @@ describe('Settings — Save limits (CONF-01, CONF-02)', () => {
     renderSettings();
 
     await screen.findByLabelText('Per-child limit');
-    await user.click(screen.getByRole('button', { name: 'Next year' }));
+    await user.click(yearlyLimitsSection().getByRole('button', { name: 'Next year' }));
     await screen.findByText("These are 2026's numbers, carried forward. Save to set 2027's limits.");
 
     await user.click(screen.getByRole('button', { name: 'Save limits' }));
@@ -527,7 +549,7 @@ describe('PWA-03 — offline mutation gate on /settings', () => {
     renderSettings();
     await screen.findByLabelText('Per-child limit');
 
-    await user.click(screen.getByRole('button', { name: 'Next year' }));
+    await user.click(yearlyLimitsSection().getByRole('button', { name: 'Next year' }));
     expect(
       await screen.findByText(
         "These are 2026's numbers, carried forward. Save to set 2027's limits.",
@@ -541,5 +563,77 @@ describe('PWA-03 — offline mutation gate on /settings', () => {
     expect(screen.getByRole('button', { name: 'Save limits' })).not.toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save names' })).not.toBeDisabled();
     expect(screen.queryByText(OFFLINE_GATE_TEXT)).not.toBeInTheDocument();
+  });
+});
+
+describe('Settings — Year summary section (EXP-01, Task 3)', () => {
+  it('renders the heading, body, a year switcher, and a "View summary" button', async () => {
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    const section = yearSummarySection();
+    expect(
+      section.getByText("Get a printable summary of a year's sick days for the Krankenkasse."),
+    ).toBeInTheDocument();
+    expect(section.getByRole('group', { name: 'Selected year' })).toBeInTheDocument();
+    expect(section.getByRole('button', { name: 'View summary' })).toBeInTheDocument();
+  });
+
+  it('renders with the current year preselected before any query settles', () => {
+    h.listEntries.mockReturnValue(new Promise(() => {}));
+    h.listParents.mockReturnValue(new Promise(() => {}));
+    h.listYearConfigs.mockReturnValue(new Promise(() => {}));
+    h.getYearConfig.mockReturnValue(new Promise(() => {}));
+
+    renderSettings();
+
+    const section = yearSummarySection();
+    expect(section.getByRole('group', { name: 'Selected year' })).toHaveTextContent('2026');
+    expect(section.getByRole('button', { name: 'View summary' })).toBeInTheDocument();
+  });
+
+  it('clicking "View summary" navigates to /summary?year={selectedYear}', async () => {
+    const user = userEvent.setup();
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    await user.click(yearSummarySection().getByRole('button', { name: 'View summary' }));
+
+    expect(screen.getByTestId('loc')).toHaveTextContent('/summary?year=2026');
+  });
+
+  it('stepping the year switcher here does not change the Yearly limits selection', async () => {
+    h.listEntries.mockResolvedValue([ENTRY_2027]);
+    const user = userEvent.setup();
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    await user.click(yearSummarySection().getByRole('button', { name: 'Next year' }));
+
+    expect(yearSummarySection().getByRole('group', { name: 'Selected year' })).toHaveTextContent(
+      '2027',
+    );
+    expect(
+      yearlyLimitsSection().getByRole('group', { name: 'Selected year' }),
+    ).toHaveTextContent('2026');
+  });
+
+  it('section order: Yearly limits, Parent names, Install app, Year summary, then Sign out', async () => {
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    const bodyText = document.body.textContent ?? '';
+    expect(bodyText.indexOf('Yearly limits')).toBeLessThan(bodyText.indexOf('Parent names'));
+    expect(bodyText.indexOf('Parent names')).toBeLessThan(bodyText.indexOf('Install app'));
+    expect(bodyText.indexOf('Install app')).toBeLessThan(bodyText.indexOf('Year summary'));
+    expect(bodyText.indexOf('Year summary')).toBeLessThan(bodyText.indexOf('Sign out'));
+  });
+
+  it('keeps "View summary" enabled while offline — pure navigation, not a mutation', async () => {
+    setOnline(false);
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    expect(yearSummarySection().getByRole('button', { name: 'View summary' })).not.toBeDisabled();
   });
 });
