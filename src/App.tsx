@@ -6,9 +6,12 @@ import {
 } from 'react-router-dom';
 
 import { BottomNav } from './components/BottomNav';
+import { InstallPrompt } from './components/InstallPrompt';
 import { OfflineBanner } from './components/OfflineBanner';
 import { SplashScreen } from './components/SplashScreen';
+import { Toast } from './components/Toast';
 import { useSession } from './hooks/useSession';
+import { useOfflineReady } from './platform/pwa';
 import { Children } from './routes/Children';
 import { History } from './routes/History';
 import { Log } from './routes/Log';
@@ -25,6 +28,7 @@ import styles from './App.module.css';
  */
 function RequireSession() {
   const { data: session, isPending } = useSession();
+  const { offlineReady, dismiss } = useOfflineReady();
 
   if (isPending) return <SplashScreen />;
   if (!session) return <Navigate to="/login" replace />;
@@ -32,10 +36,14 @@ function RequireSession() {
   return (
     <div className={styles.shell}>
       <OfflineBanner />
+      <InstallPrompt />
       <div className={styles.content}>
         <Outlet />
       </div>
       <BottomNav />
+      {offlineReady ? (
+        <Toast message="This app works offline now." onDismiss={dismiss} />
+      ) : null}
     </div>
   );
 }
