@@ -50,7 +50,7 @@ Requirements for initial release. Each maps to a roadmap phase.
 - [x] **QUOTA-04**: All counts are derived from logged episodes filtered by year — no stored counters, no destructive annual reset
 - [ ] **QUOTA-05**: User can switch the displayed year; past years remain viewable and unchanged
 - [ ] **QUOTA-06**: On 1 January the current-year view starts empty automatically
-- [ ] **QUOTA-07**: When saving an episode that would put a parent over a per-child limit or the per-parent cap, the app shows a clear warning but still allows the save
+- [x] **QUOTA-07**: When saving an episode that would put a parent over a per-child limit or the per-parent cap, the app shows a clear warning but still allows the save
 
 ### Limits Configuration
 
@@ -151,7 +151,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | QUOTA-04 | Phase 3 | Complete |
 | QUOTA-05 | Phase 3 | Pending |
 | QUOTA-06 | Phase 3 | Pending |
-| QUOTA-07 | Phase 3 | Pending |
+| QUOTA-07 | Phase 3 | Complete |
 | CONF-01 | Phase 3 | Pending |
 | CONF-02 | Phase 3 | Pending |
 | CONF-03 | Phase 3 | Complete |
