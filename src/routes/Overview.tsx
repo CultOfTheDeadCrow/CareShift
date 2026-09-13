@@ -126,9 +126,24 @@ export function Overview() {
                     label: cell.parentName,
                     used: cell.used,
                     limit: cell.limit,
+                    state: cell.state,
+                    over: cell.over,
                   }))}
                 />
               ))}
+              {/* The overall-cap card always renders last (D-06), never
+                  reordered by any card's state. */}
+              <QuotaCard
+                title="Overall cap"
+                rows={model.capByParent.map((row) => ({
+                  id: row.parentId,
+                  label: row.parentName,
+                  used: row.used,
+                  limit: row.cap,
+                  state: row.state,
+                  over: row.over,
+                }))}
+              />
             </div>
           )}
         </>

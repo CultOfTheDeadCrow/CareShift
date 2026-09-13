@@ -1,0 +1,35 @@
+/* `near` — plain text, no fill: a 16x16 Warning icon + Label/600 text, both
+ * --color-status-attention. The lightest-weight escalation of the three
+ * treatments (03-UI-SPEC Color section). */
+.near {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-status-attention);
+  font-size: var(--text-label);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-label);
+  white-space: nowrap;
+}
+
+/* `at_limit` / `over` — filled pills, same shape, escalating fill colour. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-sm);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-label);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-label);
+  white-space: nowrap;
+}
+
+.atLimit {
+  background: var(--color-status-attention-bg);
+  color: var(--color-status-attention);
+}
+
+.over {
+  background: var(--color-destructive-bg);
+  color: var(--color-destructive);
+}
