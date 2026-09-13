@@ -1,0 +1,48 @@
+/*
+ * Neutral, not amber — being offline is not a "you owe an action" state
+ * (04-UI-SPEC Color). Never --color-status-attention, never --color-accent.
+ */
+.banner {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  width: 100%;
+  background: var(--color-surface);
+  border-bottom: var(--border-w) solid var(--color-border);
+  padding: var(--space-sm) var(--space-md);
+}
+
+.toggle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  width: 100%;
+  border: none;
+  background: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  min-height: var(--tap-min);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  color: var(--color-text-secondary);
+}
+
+.primary {
+  font-size: var(--text-label);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-label);
+  color: var(--color-text-primary);
+  overflow-wrap: anywhere;
+}
+
+.exact {
+  font-size: var(--text-label);
+  font-weight: var(--font-regular);
+  line-height: var(--leading-label);
+  color: var(--color-text-secondary);
+}

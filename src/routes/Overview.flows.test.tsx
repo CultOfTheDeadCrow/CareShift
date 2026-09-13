@@ -45,6 +45,10 @@ vi.mock('../api/config', () => ({
 }));
 
 import { Overview } from './Overview';
+import { childrenQueryKey } from '../hooks/useChildren';
+import { entriesQueryKey } from '../hooks/useEntries';
+import { parentsQueryKey } from '../hooks/useParents';
+import { yearConfigsQueryKey } from '../hooks/useYearConfigs';
 
 function LocationDisplay() {
   const loc = useLocation();
@@ -128,12 +132,14 @@ const ENTRIES: Entry[] = [
   }),
 ];
 
-function renderOverview() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
-  });
+function renderOverview(client?: QueryClient) {
+  const queryClient =
+    client ??
+    new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
   return render(
-    <QueryClientProvider client={client}>
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/']}>
         <LocationDisplay />
         <Overview />
@@ -564,5 +570,45 @@ describe('Overview — the inherited-year limits note (CONF-03, D-16, T-03-10)',
     expect(h.listYearConfigs).toHaveBeenCalled();
     expect(h.upsertYearConfig).not.toHaveBeenCalled();
     expect(h.renameParent).not.toHaveBeenCalled();
+  });
+});
+
+describe('Overview — cold offline open renders the persisted cache, not the load-failure card (PWA-02)', () => {
+  afterEach(() => {
+    Object.defineProperty(navigator, 'onLine', {
+      configurable: true,
+      value: true,
+    });
+  });
+
+  it('shows real seeded figures and no ErrorCard when every API call rejects and navigator.onLine is false', async () => {
+    // Simulates a restored PersistQueryClientProvider cache: the four queries
+    // already hold last-synced data before any network request is attempted.
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    client.setQueryData(childrenQueryKey, CHILDREN);
+    client.setQueryData(parentsQueryKey, PARENTS);
+    client.setQueryData(entriesQueryKey, ENTRIES);
+    client.setQueryData(yearConfigsQueryKey, YEAR_CONFIGS);
+
+    Object.defineProperty(navigator, 'onLine', {
+      configurable: true,
+      value: false,
+    });
+    h.listChildren.mockRejectedValue(new Error('offline'));
+    h.listParents.mockRejectedValue(new Error('offline'));
+    h.listEntries.mockRejectedValue(new Error('offline'));
+    h.listYearConfigs.mockRejectedValue(new Error('offline'));
+
+    renderOverview(client);
+
+    const milaTitle = await screen.findByText('Mila');
+    const milaCard = milaTitle.closest('div')!;
+    expect(milaCard).toHaveTextContent(/Anna.*6 \/ 15/s);
+
+    expect(
+      screen.queryByText("Couldn't load your overview. Check your connection, then retry."),
+    ).not.toBeInTheDocument();
   });
 });

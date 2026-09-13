@@ -126,6 +126,25 @@ export function Archive(props: IconProps) {
   );
 }
 
+/**
+ * The connectivity-lost glyph for OfflineBanner (D-01/D-02, 04-UI-SPEC).
+ * Three concentric signal arcs rising bottom-left to top-right, like a
+ * Wi-Fi/cellular-strength glyph, with a single diagonal strike-through —
+ * the universal "no signal / offline" symbol, visually distinct from
+ * Warning's triangle at both 24px and 16px. Always aria-hidden — the
+ * adjacent banner text is the accessible content.
+ */
+export function OfflineIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 17h.01" />
+      <path d="M8.5 13.5a6.5 6.5 0 0 1 4-1.5" />
+      <path d="M12 9a10.5 10.5 0 0 1 7.5 3.1" />
+      <path d="M3 3l18 18" />
+    </Icon>
+  );
+}
+
 /* --- Navigation glyphs (bottom bar) --- */
 
 export function OverviewIcon(props: IconProps) {

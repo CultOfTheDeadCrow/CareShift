@@ -6,6 +6,7 @@ import {
 } from 'react-router-dom';
 
 import { BottomNav } from './components/BottomNav';
+import { OfflineBanner } from './components/OfflineBanner';
 import { SplashScreen } from './components/SplashScreen';
 import { useSession } from './hooks/useSession';
 import { Children } from './routes/Children';
@@ -30,6 +31,7 @@ function RequireSession() {
 
   return (
     <div className={styles.shell}>
+      <OfflineBanner />
       <div className={styles.content}>
         <Outlet />
       </div>
