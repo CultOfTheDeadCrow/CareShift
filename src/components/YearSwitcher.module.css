@@ -1,0 +1,41 @@
+.switcher {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+}
+
+.arrow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  padding: 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.arrowDisabled {
+  opacity: 0.4;
+  pointer-events: none;
+  cursor: default;
+}
+
+.iconEnabled {
+  color: var(--color-accent);
+}
+
+.iconDisabled {
+  color: var(--color-text-secondary);
+}
+
+.year {
+  min-width: 4ch;
+  font-size: var(--text-heading);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-heading);
+  color: var(--color-text-primary);
+  text-align: center;
+}
