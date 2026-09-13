@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Child, Entry, Parent, YearConfig } from '../../api/types';
-import { buildOverview } from './overview';
+import { buildOverview, needsAttention } from './overview';
 import { resolveYearConfig } from './yearConfig';
 import type { ResolvedLimits } from './yearConfig';
 
@@ -198,5 +198,66 @@ describe('buildOverview — capByParent, the per-parent overall-cap row set (D-0
 
     const capRow = model.capByParent.find((r) => r.parentId === 'p1')!;
     expect(capRow.used).toBe(1);
+  });
+});
+
+describe('needsAttention — the paperwork-gap derivation (D-12/D-13, ALERT-03/04)', () => {
+  it('sorts rows ascending by startDate, with an id tiebreaker for a shared date', () => {
+    const children = [child({ id: 'c1', name: 'Mila' })];
+    const entries = [
+      entry({ id: 'e2', startDate: '2026-03-05', endDate: '2026-03-05', noteStatus: 'pending' }),
+      entry({ id: 'e1', startDate: '2026-03-05', endDate: '2026-03-05', noteStatus: 'pending' }),
+      entry({ id: 'e3', startDate: '2026-01-10', endDate: '2026-01-10', noteStatus: 'pending' }),
+    ];
+
+    const rows = needsAttention(entries, children, '2026');
+
+    expect(rows.map((r) => r.entryId)).toEqual(['e3', 'e1', 'e2']);
+  });
+
+  it('excludes an entry with a received note and a reimbursed submission — no row produced', () => {
+    const children = [child({ id: 'c1' })];
+    const entries = [entry({ id: 'e1', noteStatus: 'received', submissionStatus: 'reimbursed' })];
+
+    expect(needsAttention(entries, children, '2026')).toEqual([]);
+  });
+
+  it('lists both reasons, note-then-submission, for a row with both gaps', () => {
+    const children = [child({ id: 'c1', name: 'Mila' })];
+    const entries = [
+      entry({ id: 'e1', noteStatus: 'pending', submissionStatus: 'not_submitted' }),
+    ];
+
+    const rows = needsAttention(entries, children, '2026');
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      entryId: 'e1',
+      childName: 'Mila',
+      reasons: ['Note pending', 'Not submitted'],
+    });
+  });
+
+  it('excludes an entry whose year does not match the requested year', () => {
+    const children = [child({ id: 'c1' })];
+    const entries = [
+      entry({ id: 'e1', startDate: '2025-03-02', endDate: '2025-03-02', noteStatus: 'pending' }),
+    ];
+
+    expect(needsAttention(entries, children, '2026')).toEqual([]);
+  });
+
+  it('resolves an unknown child to a neutral placeholder rather than throwing', () => {
+    const entries = [entry({ id: 'e1', childId: 'missing', noteStatus: 'pending' })];
+
+    expect(() => needsAttention(entries, [], '2026')).not.toThrow();
+    expect(needsAttention(entries, [], '2026')[0].childName).toBeTruthy();
+  });
+
+  it('returns a deeply equal result across repeated calls with the same inputs', () => {
+    const children = [child({ id: 'c1' })];
+    const entries = [entry({ id: 'e1', noteStatus: 'pending' })];
+
+    expect(needsAttention(entries, children, '2026')).toEqual(needsAttention(entries, children, '2026'));
   });
 });
