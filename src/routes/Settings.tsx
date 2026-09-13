@@ -46,6 +46,12 @@ function YearlyLimitsSection() {
   const [perChildLimitError, setPerChildLimitError] = useState<string | null>(null);
   const [perParentCapError, setPerParentCapError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  // The year the success banner should name — captured from the mutation's
+  // own variables at submit time, not read live from `selectedYear` (WR-01).
+  // If the user switches years while a save is still in flight, the banner
+  // must keep naming the year that was actually written, not wherever the
+  // switcher has since moved to.
+  const [savedYear, setSavedYear] = useState<string | null>(null);
 
   // Tracks the year the two inputs currently reflect, so a config query
   // settling or re-rendering never clobbers an in-progress edit for the
@@ -99,9 +105,15 @@ function YearlyLimitsSection() {
     setPerChildLimitError(null);
     setPerParentCapError(null);
     setSaved(false);
+    const yearAtSubmit = selectedYear;
     upsert.mutate(
-      { year: Number(selectedYear), input: parsed.data },
-      { onSuccess: () => setSaved(true) },
+      { year: Number(yearAtSubmit), input: parsed.data },
+      {
+        onSuccess: () => {
+          setSaved(true);
+          setSavedYear(yearAtSubmit);
+        },
+      },
     );
   }
 
@@ -155,7 +167,7 @@ function YearlyLimitsSection() {
 
           {upsert.isError ? <p className={styles.saveError}>{SAVE_FAILED}</p> : null}
           {saved ? (
-            <p className={styles.saveSuccess}>{`Limits saved for ${selectedYear}.`}</p>
+            <p className={styles.saveSuccess}>{`Limits saved for ${savedYear}.`}</p>
           ) : null}
 
           <Button
