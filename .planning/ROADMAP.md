@@ -172,7 +172,7 @@ table with a `shown` flag.
   4. After a new version is deployed, an already-installed app picks it up on next open instead of staying on the old build.
   5. For a chosen year the app produces a per-child summary listing each claimed episode with its dates, day count, parent and both paperwork statuses, and that summary can be saved or shared from the phone.
 
-**Plans**: 2/4 plans executed
+**Plans**: 3/4 plans executed
 **UI hint**: yes
 
 Plans:
@@ -186,7 +186,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 
-- [ ] 04-03-PLAN.md — Offline mutation gate across all six write controls, one shared hook and one shared sentence, fenced by a source-scan guard
+- [x] 04-03-PLAN.md — Offline mutation gate across all six write controls, one shared hook and one shared sentence, fenced by a source-scan guard
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -209,7 +209,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 | 1. Shared Household Account | 3/3 | In Progress|  |
 | 2. Sick-Day Logging & Paperwork | 3/3 | In Progress|  |
 | 3. Quota Overview, Limits & Alerts | 5/5 | Complete    | 2026-09-13 |
-| 4. Home-Screen App, Offline Viewing & Year Summary | 2/4 | In Progress|  |
+| 4. Home-Screen App, Offline Viewing & Year Summary | 3/4 | In Progress|  |
 
 ## Requirement Coverage
 
