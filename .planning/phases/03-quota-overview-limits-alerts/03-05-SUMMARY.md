@@ -22,9 +22,9 @@ affects: []
 
 # Actuals (#2632)
 actuals:
-  tokens: 13415
-  tasks: 2
-  commits: 2
+  tokens: 15100
+  tasks: 3
+  commits: 3
 
 # Tech tracking
 tech-stack:
@@ -43,6 +43,7 @@ key-files:
     - src/schemas/parent.test.ts
     - src/api/config.test.ts
     - src/routes/Settings.flows.test.tsx
+    - scripts/verify-config-writes.sh
   modified:
     - src/api/errors.ts
     - src/api/errors.test.ts
@@ -51,14 +52,16 @@ key-files:
     - src/hooks/useParents.ts
     - src/routes/Settings.tsx
     - src/routes/Settings.module.css
+    - deploy/README.md
 
 key-decisions:
   - "isDuplicateId is reimplemented as isDuplicateField(e, 'id') rather than living alongside it as separate logic — one shape parser, one predicate, both callers (id and year) share it verbatim."
   - "upsertYearConfig reads the existing row via the already-exported getYearConfig(year) before deciding create vs. update, rather than attempting create-first-then-catch-always — this makes the common case (a row already exists) a single update call with no wasted create attempt, and the duplicate-year recovery path exists purely for the two-device race."
   - "ParentNamesSection calls useParentMutations() twice (two independent useMutation instances) instead of once, so 'Save names' can report a genuine partial failure — the plan's D-17/03-UI-SPEC partial-failure contract needs per-field isPending/isError, which one shared mutation object cannot provide when both calls are in flight together."
   - "Both prefill effects (Yearly limits, Parent names) use a ref rather than a `key`-based remount, so the mutation objects (and their error/success state) survive a year change without being torn down and rebuilt — only the two number/text inputs reset."
+  - "The Task 3 live probe authenticates as a throwaway household `users` record, never the superuser — a superuser token bypasses PocketBase API rules entirely, so only a genuine authenticated household session actually exercises `updateRule`/`createRule`/`deleteRule` and closes A4/A5 for real."
 
-requirements-completed: []
+requirements-completed: [CONF-01, CONF-02, CONF-03, CONF-04]
 
 coverage:
   - id: D1
@@ -116,26 +119,28 @@ coverage:
     human_judgment: false
   - id: D8
     description: "Task 3 — live probe of both write paths (parents display_name update, year_configs duplicate-year rejection shape, year_configs delete refusal) against a running PocketBase, per scripts/verify-config-writes.sh"
-    verification: []
-    human_judgment: true
-    rationale: "Blocked at execution time: no PocketBase instance was reachable at VITE_PB_URL (curl to http://127.0.0.1:8090/api/health timed out) and PB_SUPERUSER_EMAIL/PB_SUPERUSER_PASSWORD were not set in the environment. Per the plan's own precondition and the executor's precondition protocol, this is never auto-approved — a human must start PocketBase and provide the superuser credentials (or explicitly accept the risk) before this task can run."
+    verification:
+      - kind: manual
+        ref: "scripts/verify-config-writes.sh (2026-09-13 run against local PocketBase v0.40.1)"
+        status: pass
+    human_judgment: false
 
 # Metrics
-duration: 45min
+duration: 55min
 completed: 2026-09-13
-status: halted
+status: complete
 ---
 
 # Phase 3 Plan 5: Settings Limits & Parent Names Summary
 
-**The write half of the config seam (`upsertYearConfig`, `renameParent`, duplicate-year recovery) plus the Settings "Yearly limits" and "Parent names" sections — Tasks 1-2 complete and tested; Task 3's live PocketBase probe is blocked on an unmet precondition.**
+**The write half of the config seam (`upsertYearConfig`, `renameParent`, duplicate-year recovery) plus the Settings "Yearly limits" and "Parent names" sections, with both write paths proven live against a running PocketBase — all 3 tasks complete.**
 
 ## Performance
 
-- **Duration:** ~45 min (Tasks 1-2; Task 3 not started)
+- **Duration:** ~55 min (Tasks 1-2: ~45 min; Task 3: ~10 min)
 - **Completed:** 2026-09-13
-- **Tasks:** 2 of 3
-- **Files modified:** 17 (7 created, 10 modified)
+- **Tasks:** 3 of 3
+- **Files modified:** 19 (8 created, 11 modified)
 
 ## Accomplishments
 
@@ -145,6 +150,7 @@ status: halted
 - Extended `src/hooks/useYearConfigs.ts` and `src/hooks/useParents.ts` with `useYearConfigMutations()` and `useParentMutations()` — the standard invalidate-on-success shape from `useEntries.ts`.
 - Built the Settings screen's two new sections: **Yearly limits** (its own independent `YearSwitcher`, D-16 lazy-inheritance prefill with the carried-forward note, the CONF-04 disclaimer in a fixed position, save/validation/failure states) and **Parent names** (two independently-tracked rename mutations so a partial failure reverts and reports only the failed field). The Phase 1 placeholder paragraph and the sign-out control's `Dialog` are unchanged.
 - Wrote 15 rendered-flow cases in `src/routes/Settings.flows.test.tsx` covering section order, both disclaimer states, the inherited-year prefill/note, the exact save-call payload (and its year-isolation), validation, save failure, and parent-rename success/partial-failure/propagation.
+- Built `scripts/verify-config-writes.sh` and ran it against a local PocketBase v0.40.1 instance, authenticated as a throwaway household `users` session (not the superuser, whose token bypasses API rules entirely). It closed 03-RESEARCH.md Assumptions A4 and A5 live: a household session's `parents.display_name` update succeeds and round-trips (A5), a second `year_configs` row for an already-configured year is rejected with `HTTP 400` / `data.year.code = 'validation_not_unique'` — exactly the shape `isDuplicateField(err, 'year')` was already written against (A4, no code change needed) — and a household session's delete of a `year_configs` row is refused with `HTTP 403` (T-03-19, the withheld `deleteRule` holds live, not just statically). Findings recorded in `deploy/README.md`.
 
 ## Task Commits
 
@@ -152,8 +158,10 @@ status: halted
    - `26b8944` (feat) — `src/schemas/yearConfig.ts`/`parent.ts`, `isDuplicateField`, `upsertYearConfig`/`renameParent`, `useYearConfigMutations`/`useParentMutations`, plus their tests
 2. **Task 2: The Settings screen — Yearly limits and Parent names**
    - `ef3c800` (feat) — `src/routes/Settings.tsx`/`Settings.module.css` rewritten around the two new sections, `src/routes/Settings.flows.test.tsx`
+3. **Task 3: Live probe — confirm both write paths against a running PocketBase**
+   - `d0b0563` (feat) — `scripts/verify-config-writes.sh`, `deploy/README.md` findings section
 
-**Task 3 (live probe) was not started — see "Blocked Task" below.** No separate plan-metadata commit — this is a worktree-mode execution; the orchestrator makes the shared-file (STATE.md/ROADMAP.md) commit after the wave merges.
+No separate plan-metadata commit — this is a worktree-mode execution; the orchestrator makes the shared-file (STATE.md/ROADMAP.md) commit after the wave merges.
 
 ## Files Created/Modified
 
@@ -165,6 +173,8 @@ status: halted
 - `src/hooks/useParents.ts` - `useParentMutations`
 - `src/routes/Settings.tsx` (+`.module.css`) - `YearlyLimitsSection`, `ParentNamesSection`
 - `src/routes/Settings.flows.test.tsx` - 15 rendered-flow cases for both sections
+- `scripts/verify-config-writes.sh` - live probe of both write paths (new)
+- `deploy/README.md` - A4/A5 live findings recorded alongside the Phase 1/2 probes
 
 ## Decisions Made
 
@@ -172,48 +182,39 @@ status: halted
 - `upsertYearConfig` reads the existing row first (via the already-exported `getYearConfig`) rather than always attempting a create and catching every rejection — the common case (a row already exists) becomes a single `update` call with no wasted `create` attempt; the duplicate-year recovery path exists purely for the two-device race the unique index makes possible.
 - `ParentNamesSection` calls `useParentMutations()` twice (two independent `useMutation` instances, one per parent slot) instead of reusing a single mutation object for both calls — this is what makes the plan's partial-failure contract (one name saves, one doesn't, each tracked and reported independently) representable at all; a single shared mutation object can only reflect the state of its most recent `mutate` call.
 - Both sections' prefill effects use a ref guard (`prefilledYearRef` / `prefilledRef`) rather than a `key`-based remount of a sub-component — this keeps each mutation object's error/success state alive across a year switch (only the year matters to `YearlyLimitsSection`; `ParentNamesSection` never remounts since parents don't have a "selected year" axis) while still re-syncing the input values exactly once per year / once on first settle.
+- The Task 3 probe authenticates the two write assertions (A4, A5) and the deleteRule check as a throwaway household `users` session created via the superuser, never using the superuser token itself for the assertions — a PocketBase superuser token bypasses collection API rules entirely, so an assertion run under it would prove nothing about `updateRule`/`createRule`/`deleteRule` as the app's real (non-superuser) session actually experiences them.
 
 ## Deviations from Plan
 
-None — plan executed exactly as written for Tasks 1-2. No Rule 1-4 auto-fixes were needed and no architectural questions arose.
+None — plan executed exactly as written for all three tasks. No Rule 1-4 auto-fixes were needed and no architectural questions arose. Task 1-2's prior "None" note stands; Task 3 also required no correction to `isDuplicateField` — the observed duplicate-year error shape matched the assumption exactly.
 
-## Blocked Task
+## Task 3: Live Probe Findings
 
-**Task 3 (live probe against a running PocketBase) did not run — the precondition was unmet, not a deviation.**
+The previously-blocked precondition (no reachable PocketBase, no superuser credentials in the environment — see git history for the prior halted-state SUMMARY) is now satisfied in this continuation run. `scripts/verify-config-writes.sh` was created and run against a local PocketBase v0.40.1 instance at `http://127.0.0.1:8090`, authenticated as a throwaway household `users` record (mirroring `verify-entries-collection.sh`'s pattern), and all three assertions passed:
 
-The task's `<precondition>` reads: "A PocketBase instance is reachable at the URL in `VITE_PB_URL` (the Phase 1/2 local default is `http://127.0.0.1:8090`) and the shared-account credentials used by `scripts/verify-entries-collection.sh` are available in the environment."
+1. **A5 resolved (parents.updateRule live).** An authenticated household `PATCH` of `parents/parent000000001`'s `display_name` returned HTTP 200 and round-tripped on the follow-up `GET`; the probe restored the original value afterward. Not just inferred from migration source — a real non-privileged session exercised the rule and it held.
+2. **A4 resolved (year_configs duplicate-year rejection shape).** Creating a second `year_configs` row for year 2026 (the seeded row) returned `HTTP 400` with `data.year.code = "validation_not_unique"` — the identical code family already observed for the Phase 1 duplicate-`id` case, this time on the `year` field. `isDuplicateField(err, 'year')` was already written against exactly this shape (it checks only that `status === 400` and `data.<field>` is present, not the specific code string), so **no correction to `src/api/errors.ts` was needed** — the assumption held exactly.
+3. **Bonus: `year_configs.deleteRule` refusal confirmed live.** An authenticated household `DELETE` of the 2026 row returned HTTP 403, and the row was still present on a follow-up `GET`. This closes the live half of T-03-19 (the static guard test only proves no SDK delete call exists in the app; this proves the server itself refuses one).
 
-At execution time:
-- `curl http://127.0.0.1:8090/api/health` timed out (connection refused / unreachable) — no PocketBase instance is running in this worktree's environment.
-- `PB_SUPERUSER_EMAIL` and `PB_SUPERUSER_PASSWORD` are unset.
+Full findings, including the exact observed error body, are recorded in `deploy/README.md` under "config writes: parents rename + year_configs upsert (Phase 3, plan 03-05)".
 
-Per the executor's precondition protocol, an unmet precondition is never auto-approved (even under an auto-advance/yolo configuration) — a missing prerequisite is not something this agent can resolve on its own. `scripts/verify-config-writes.sh` was **not** created and `deploy/README.md` was **not** updated, since writing an untested probe script (or recording findings that were never actually observed) would be worse than leaving the task visibly undone. Recorded on the cross-phase defect register:
-
-```
-gsd-tools windows append --kind unrun-verify --phase 03 --file scripts/verify-config-writes.sh \
-  --description "03-05 Task 3 live probe blocked — no PocketBase reachable at VITE_PB_URL and no PB_SUPERUSER_EMAIL/PASSWORD in the environment; A4 (duplicate-year error shape) and A5 (parents display_name update rule) remain unproven live"
-```
-(WINDOWS.md entry id 12, phase 03, status `open`.)
-
-**What this leaves unproven:** 03-RESEARCH Assumption A4 (the exact HTTP status + field-error code PocketBase returns for a `year_configs` unique-index violation) and Assumption A5 (that the `parents.updateRule` genuinely allows a live `display_name` change, not just what the migration source implies). `upsertYearConfig`'s duplicate-year recovery branch is unit-tested against the *assumed* shape (mirroring the already-live-proven Phase 1 duplicate-id shape, `status 400` / `data.<field>.code`), so the code path exists and is exercised, but the assumption itself is not closed live.
-
-**To resume:** start a local PocketBase instance at the `VITE_PB_URL` this environment expects (or point `VITE_PB_URL` at one that's already running), set `PB_SUPERUSER_EMAIL` / `PB_SUPERUSER_PASSWORD`, then run Task 3 as written in `03-05-PLAN.md` (create `scripts/verify-config-writes.sh`, run it, record the observed A4/A5 findings in `deploy/README.md`, and correct `isDuplicateField`/its test only if the observed shape differs from what's currently assumed).
+`.planning/WINDOWS.md` entry 12 (`unrun-verify`, phase 03, `scripts/verify-config-writes.sh`) is closed to `fixed` alongside this SUMMARY update — the probe that entry flagged as not-yet-run has now run and passed.
 
 ## Issues Encountered
 
-None beyond the Task 3 blocker above.
+None. The probe ran cleanly on the first attempt; no retries or fixups were needed.
 
 ## User Setup Required
 
-**Task 3 requires a running PocketBase instance and superuser credentials** — see "Blocked Task" above for the exact environment variables and the resume path. No other external service configuration is required; Tasks 1-2 needed nothing beyond the existing dev toolchain.
+None remaining for this plan. Tasks 1-2 needed nothing beyond the existing dev toolchain; Task 3's PocketBase-instance-and-superuser-credentials precondition (previously the one open item) is now satisfied and the probe has run.
 
 ## Next Phase Readiness
 
-- CONF-01..04's functional behavior is fully implemented and covered by unit + integration tests (Tasks 1-2); the only open item is the live-PocketBase confirmation of the exact duplicate-year error shape and the parents update rule (Task 3).
-- `requirements-completed` is intentionally left empty in this SUMMARY's frontmatter — CONF-01..04 should be marked complete only once Task 3 closes (or the risk is explicitly accepted and the plan re-summarized), since `status: halted` here means this plan is not yet finished.
-- Nothing in Tasks 1-2 blocks other phase work: `upsertYearConfig`/`renameParent` are the last two functions Phase 3 needed on the config seam, and no other plan in this phase depends on Task 3's probe script.
+- CONF-01..04 are fully implemented, covered by unit + integration tests (Tasks 1-2), and their two write-path assumptions are now closed live (Task 3) — the plan is complete with no open risk carried forward.
+- `requirements-completed` now lists CONF-01..04 in this SUMMARY's frontmatter, since all three tasks are done and `status: complete`.
+- Nothing in this plan blocks other phase work: `upsertYearConfig`/`renameParent` were the last two functions Phase 3 needed on the config seam, and no other plan in this phase depends on the probe script beyond what's now closed.
 - The Check C 320px visual boundary check (a ~100-char parent name reflowing in `QuotaCard`/`ParentSegmented`) from this plan's `<human-check>` note is still outstanding, batched to the phase's `human_verify_mode: end-of-phase` pass alongside the Check C items already carried forward from 03-02/03-03/03-04.
 
 ---
 *Phase: 03-quota-overview-limits-alerts*
-*Completed: 2026-09-13 (Tasks 1-2 of 3; Task 3 blocked, see above)*
+*Completed: 2026-09-13 (all 3 tasks complete)*
