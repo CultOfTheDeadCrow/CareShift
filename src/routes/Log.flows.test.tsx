@@ -6,6 +6,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act } from 'react';
 import { Link, MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -68,7 +69,9 @@ const DOT = '·';
 // the convention already established in useOnlineStatus.test.ts.
 function setOnline(value: boolean) {
   Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => value });
-  window.dispatchEvent(new Event(value ? 'online' : 'offline'));
+  act(() => {
+    window.dispatchEvent(new Event(value ? 'online' : 'offline'));
+  });
 }
 
 const CHILDREN: Child[] = [
