@@ -32,6 +32,13 @@ function parse(value: string): Ymd | null {
   if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) {
     return null;
   }
+  // WR-03: enforce the documented "malformed input" contract — without this,
+  // an out-of-range month/day (e.g. month 13) reaches daysInMonth() with an
+  // out-of-bounds index, returns undefined, and the loop below never rolls
+  // the day counter over, free-running to the iteration ceiling instead of
+  // returning [].
+  if (month < 1 || month > 12) return null;
+  if (day < 1 || day > daysInMonth(year, month)) return null;
   return { year, month, day };
 }
 
