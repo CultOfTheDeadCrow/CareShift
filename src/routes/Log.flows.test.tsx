@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
   deleteEntry: vi.fn(),
   listChildren: vi.fn(),
   listParents: vi.fn(),
+  listYearConfigs: vi.fn(),
 }));
 
 vi.mock('../api/entries', () => ({
@@ -41,15 +42,24 @@ vi.mock('../api/children', () => ({
 vi.mock('../api/config', () => ({
   listParents: h.listParents,
   getYearConfig: vi.fn(),
-  listYearConfigs: vi.fn(() => Promise.resolve([])),
+  listYearConfigs: h.listYearConfigs,
 }));
 
 import { todayYmd } from '../api/dates';
+import type { YearConfig } from '../api/types';
 import { formatDateRange } from '../lib/entryDisplay';
 import { setLastUsed } from '../platform/prefs';
 import { History } from './History';
 import { Log } from './Log';
 import { Overview } from './Overview';
+
+// A 2026 config row (per-child 15, per-parent cap 35) used by the over-limit
+// gate cases below — the WINDOWS #5-#11 cases above don't need a real row, so
+// they get an empty list (an unconfigured year never fires the over-limit
+// gate, D-11).
+const YEAR_CONFIGS_2026: YearConfig[] = [
+  { id: 'yc2026', year: 2026, perChildLimit: 15, perParentCap: 35 },
+];
 
 const DOT = '·';
 
@@ -134,11 +144,13 @@ beforeEach(() => {
     h.deleteEntry,
     h.listChildren,
     h.listParents,
+    h.listYearConfigs,
   ]) {
     fn.mockReset();
   }
   h.listParents.mockResolvedValue(PARENTS);
   h.listChildren.mockResolvedValue(CHILDREN);
+  h.listYearConfigs.mockResolvedValue([]);
   h.listEntries.mockImplementation(async () => h.store.entries.map((e) => ({ ...e })));
   h.deleteEntry.mockResolvedValue(undefined);
   h.createEntry.mockImplementation(async (input: EntryInput) => {
@@ -425,5 +437,207 @@ describe('WINDOWS #11 — quick-log two-tap from Overview', () => {
     expect(screen.queryByRole('radio', { name: 'Mila' })).not.toBeInTheDocument();
     // A still-valid cached parent stays pre-selected.
     expect(screen.getByRole('radio', { name: 'Mum' })).toBeChecked();
+  });
+});
+
+describe('QUOTA-07 / D-11 — the over-limit save gate', () => {
+  it('opens "This goes over a limit" and does not call create yet when a save would cross a per-child limit', async () => {
+    const user = userEvent.setup();
+    h.listYearConfigs.mockResolvedValue(YEAR_CONFIGS_2026);
+    h.store.entries = [
+      makeEntry({ id: 'a', childId: 'c1', parentId: 'p1', startDate: '2026-01-01', endDate: '2026-01-14' }),
+    ];
+    renderApp(['/log']);
+
+    await fillCreateForm({
+      child: 'Mila',
+      parent: 'Mum',
+      firstDay: '2026-02-01',
+      lastDay: '2026-02-04',
+    });
+    await user.click(screen.getByRole('button', { name: 'Save sick day' }));
+
+    await screen.findByText('This goes over a limit');
+    expect(h.createEntry).not.toHaveBeenCalled();
+  });
+
+  it('"Save anyway" closes the dialog and calls create exactly once with the same payload', async () => {
+    const user = userEvent.setup();
+    h.listYearConfigs.mockResolvedValue(YEAR_CONFIGS_2026);
+    h.store.entries = [
+      makeEntry({ id: 'a', childId: 'c1', parentId: 'p1', startDate: '2026-01-01', endDate: '2026-01-14' }),
+    ];
+    renderApp(['/log']);
+
+    await fillCreateForm({
+      child: 'Mila',
+      parent: 'Mum',
+      firstDay: '2026-02-01',
+      lastDay: '2026-02-04',
+    });
+    await user.click(screen.getByRole('button', { name: 'Save sick day' }));
+    await screen.findByText('This goes over a limit');
+
+    await user.click(screen.getByRole('button', { name: 'Save anyway' }));
+
+    await waitFor(() => expect(h.createEntry).toHaveBeenCalledTimes(1));
+    expect(h.createEntry.mock.calls[0][0]).toMatchObject({
+      childId: 'c1',
+      parentId: 'p1',
+      startDate: '2026-02-01',
+      endDate: '2026-02-04',
+    });
+    expect(screen.queryByText('This goes over a limit')).not.toBeInTheDocument();
+  });
+
+  it('"Go back" closes the dialog and calls no mutation at all', async () => {
+    const user = userEvent.setup();
+    h.listYearConfigs.mockResolvedValue(YEAR_CONFIGS_2026);
+    h.store.entries = [
+      makeEntry({ id: 'a', childId: 'c1', parentId: 'p1', startDate: '2026-01-01', endDate: '2026-01-14' }),
+    ];
+    renderApp(['/log']);
+
+    await fillCreateForm({
+      child: 'Mila',
+      parent: 'Mum',
+      firstDay: '2026-02-01',
+      lastDay: '2026-02-04',
+    });
+    await user.click(screen.getByRole('button', { name: 'Save sick day' }));
+    await screen.findByText('This goes over a limit');
+
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Go back' }));
+
+    expect(screen.queryByText('This goes over a limit')).not.toBeInTheDocument();
+    expect(h.createEntry).not.toHaveBeenCalled();
+  });
+
+  it('a save landing exactly on the limit mutates directly with no dialog rendered', async () => {
+    const user = userEvent.setup();
+    h.listYearConfigs.mockResolvedValue(YEAR_CONFIGS_2026);
+    h.store.entries = [
+      makeEntry({ id: 'a', childId: 'c1', parentId: 'p1', startDate: '2026-01-01', endDate: '2026-01-12' }),
+    ];
+    renderApp(['/log']);
+
+    await fillCreateForm({
+      child: 'Mila',
+      parent: 'Mum',
+      firstDay: '2026-02-01',
+      lastDay: '2026-02-03',
+    });
+    await user.click(screen.getByRole('button', { name: 'Save sick day' }));
+
+    await waitFor(() => expect(h.createEntry).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText('This goes over a limit')).not.toBeInTheDocument();
+  });
+
+  it('the overlap dialog appears first; the over-limit dialog opens only after it is confirmed, as two separate dialogs', async () => {
+    const user = userEvent.setup();
+    h.listYearConfigs.mockResolvedValue(YEAR_CONFIGS_2026);
+    h.store.entries = [
+      makeEntry({ id: 'a', childId: 'c1', parentId: 'p1', startDate: '2026-01-01', endDate: '2026-01-14' }),
+      makeEntry({ id: 'b', childId: 'c1', parentId: 'p2', startDate: '2026-02-01', endDate: '2026-02-01' }),
+    ];
+    renderApp(['/log']);
+
+    await fillCreateForm({
+      child: 'Mila',
+      parent: 'Mum',
+      firstDay: '2026-02-01',
+      lastDay: '2026-02-02',
+    });
+    await user.click(screen.getByRole('button', { name: 'Save sick day' }));
+
+    await screen.findByText('This overlaps another sick day');
+    expect(screen.queryByText('This goes over a limit')).not.toBeInTheDocument();
+    expect(h.createEntry).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Save anyway' }));
+
+    await screen.findByText('This goes over a limit');
+    expect(screen.queryByText('This overlaps another sick day')).not.toBeInTheDocument();
+    expect(h.createEntry).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Save anyway' }));
+    await waitFor(() => expect(h.createEntry).toHaveBeenCalledTimes(1));
+  });
+
+  it('renders the per-child-only body naming the parent, child, year, used, limit and over amount', async () => {
+    const user = userEvent.setup();
+    h.listYearConfigs.mockResolvedValue(YEAR_CONFIGS_2026);
+    h.store.entries = [
+      makeEntry({ id: 'a', childId: 'c1', parentId: 'p1', startDate: '2026-01-01', endDate: '2026-01-14' }),
+    ];
+    renderApp(['/log']);
+
+    await fillCreateForm({
+      child: 'Mila',
+      parent: 'Mum',
+      firstDay: '2026-02-01',
+      lastDay: '2026-02-04',
+    });
+    await user.click(screen.getByRole('button', { name: 'Save sick day' }));
+
+    await screen.findByText('This goes over a limit');
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(
+        "Mum's days for Mila in 2026 would reach 18 of 15 — 3 day(s) over the limit you set. You can still save it.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('renders the cap-only body naming the parent, year, total used, cap and over amount', async () => {
+    const user = userEvent.setup();
+    h.listYearConfigs.mockResolvedValue(YEAR_CONFIGS_2026);
+    h.store.entries = [
+      makeEntry({ id: 'a', childId: 'c1', parentId: 'p1', startDate: '2026-01-01', endDate: '2026-01-05' }), // 5 days
+      makeEntry({ id: 'b', childId: 'c2', parentId: 'p1', startDate: '2026-02-01', endDate: '2026-03-01' }), // 29 days
+    ];
+    renderApp(['/log']);
+
+    await fillCreateForm({
+      child: 'Mila',
+      parent: 'Mum',
+      firstDay: '2026-04-01',
+      lastDay: '2026-04-02',
+    });
+    await user.click(screen.getByRole('button', { name: 'Save sick day' }));
+
+    await screen.findByText('This goes over a limit');
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(
+        "Mum's total days in 2026 would reach 36 of 35 — 1 day(s) over the overall cap you set. You can still save it.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('renders the both-meters body naming both over amounts', async () => {
+    const user = userEvent.setup();
+    h.listYearConfigs.mockResolvedValue(YEAR_CONFIGS_2026);
+    h.store.entries = [
+      makeEntry({ id: 'a', childId: 'c1', parentId: 'p1', startDate: '2026-01-01', endDate: '2026-01-14' }), // 14 days
+      makeEntry({ id: 'b', childId: 'c2', parentId: 'p1', startDate: '2026-02-01', endDate: '2026-02-20' }), // 20 days
+    ];
+    renderApp(['/log']);
+
+    await fillCreateForm({
+      child: 'Mila',
+      parent: 'Mum',
+      firstDay: '2026-03-01',
+      lastDay: '2026-03-02',
+    });
+    await user.click(screen.getByRole('button', { name: 'Save sick day' }));
+
+    await screen.findByText('This goes over a limit');
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(
+        "This would put Mum 1 day(s) over Mila's limit and 1 day(s) over the overall cap for 2026. You can still save it.",
+      ),
+    ).toBeInTheDocument();
   });
 });
