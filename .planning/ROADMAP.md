@@ -117,7 +117,7 @@ Notes:
   4. When a parent is at or near a per-child limit or the overall cap the overview flags it, and saving an episode that pushes them over shows a clear warning but still saves.
   5. A "needs attention" list on the overview shows every episode whose doctor's note is still pending or that has not been submitted, and both it and the near-limit flags recompute on app open — deleting or editing an episode clears a flag that no longer applies.
 
-**Plans**: 1/5 plans executed
+**Plans**: 4/5 plans executed
 
 Plans:
 **Wave 1**
@@ -126,12 +126,12 @@ Plans:
 
 **Wave 2** *(blocked on Wave 1 completion)*
 
-- [ ] 03-02-PLAN.md — The quota state engine (`ok`/`near`/`at_limit`/`over` with the two fixed thresholds), the three visual treatments plus the `Warning` glyph, and the Overall cap card
+- [x] 03-02-PLAN.md — The quota state engine (`ok`/`near`/`at_limit`/`over` with the two fixed thresholds), the three visual treatments plus the `Warning` glyph, and the Overall cap card
 
 **Wave 3** *(blocked on Wave 2 completion; 03-03 and 03-04 run in parallel)*
 
-- [ ] 03-03-PLAN.md — Year switcher (union option list, defaults to today's year) and the derived "Needs attention" list, with every Overview section following the selected year
-- [ ] 03-04-PLAN.md — `findOverLimit` and the over-limit save gate: a second confirm dialog in the `/log` flow that warns and still saves
+- [x] 03-03-PLAN.md — Year switcher (union option list, defaults to today's year) and the derived "Needs attention" list, with every Overview section following the selected year
+- [x] 03-04-PLAN.md — `findOverLimit` and the over-limit save gate: a second confirm dialog in the `/log` flow that warns and still saves
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
@@ -191,7 +191,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Shared Household Account | 3/3 | In Progress|  |
 | 2. Sick-Day Logging & Paperwork | 3/3 | In Progress|  |
-| 3. Quota Overview, Limits & Alerts | 1/5 | In Progress|  |
+| 3. Quota Overview, Limits & Alerts | 4/5 | In Progress|  |
 | 4. Home-Screen App, Offline Viewing & Year Summary | 0/TBD | Not started | - |
 
 ## Requirement Coverage
