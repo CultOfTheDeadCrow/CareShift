@@ -18,6 +18,7 @@ import { Log } from './routes/Log';
 import { Login } from './routes/Login';
 import { Overview } from './routes/Overview';
 import { Settings } from './routes/Settings';
+import { YearSummary } from './routes/YearSummary';
 import styles from './App.module.css';
 
 /**
@@ -58,6 +59,7 @@ const router = createBrowserRouter([
       { path: '/history', element: <History /> },
       { path: '/children', element: <Children /> },
       { path: '/settings', element: <Settings /> },
+      { path: '/summary', element: <YearSummary /> },
     ],
   },
 ]);

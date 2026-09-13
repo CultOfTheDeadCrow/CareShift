@@ -1,0 +1,125 @@
+.screen {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-2xl) var(--space-md) var(--space-xl);
+}
+
+.title {
+  font-size: var(--text-heading);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-heading);
+  color: var(--color-text-primary);
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.actions > * {
+  flex: 1;
+}
+
+.childSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.childName {
+  font-size: var(--text-body);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-body);
+  color: var(--color-text-primary);
+}
+
+.table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.table th,
+.table td {
+  padding: var(--space-xs) var(--space-sm);
+  border-bottom: var(--border-w) solid var(--color-border);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.table th {
+  font-size: var(--text-label);
+  font-weight: var(--font-regular);
+  line-height: var(--leading-label);
+  color: var(--color-text-secondary);
+}
+
+.table td {
+  font-size: var(--text-body);
+  font-weight: var(--font-regular);
+  line-height: var(--leading-body);
+  color: var(--color-text-primary);
+}
+
+.daysCell {
+  text-align: right;
+}
+
+.table th:nth-child(2) {
+  text-align: right;
+}
+
+.total {
+  font-size: var(--text-body);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-body);
+  color: var(--color-text-primary);
+  text-align: right;
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-xl);
+  padding-top: var(--space-3xl);
+  text-align: center;
+}
+
+.emptyHeading {
+  font-size: var(--text-display);
+  font-weight: var(--font-semibold);
+  line-height: var(--leading-display);
+  color: var(--color-text-primary);
+}
+
+.emptyBody {
+  max-width: 36ch;
+  font-size: var(--text-body);
+  line-height: var(--leading-body);
+  color: var(--color-text-secondary);
+}
+
+/* Printable layout (EXP-02) — only the title and the per-child sections
+   print. The action row is scoped to this module; the offline/install
+   banner stack and the bottom nav live outside this screen's DOM subtree
+   (mounted once in App.tsx's shell), so they are reached via the global
+   `[data-role="app-banner"]` hook (OfflineBanner.tsx / InstallPrompt.tsx)
+   and BottomNav's own `aria-label="Primary"` landmark. */
+@media print {
+  .actions {
+    display: none;
+  }
+
+  :global([data-role='app-banner']),
+  :global(nav[aria-label='Primary']) {
+    display: none;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 16mm;
+}
