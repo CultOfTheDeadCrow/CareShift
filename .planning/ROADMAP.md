@@ -117,7 +117,7 @@ Notes:
   4. When a parent is at or near a per-child limit or the overall cap the overview flags it, and saving an episode that pushes them over shows a clear warning but still saves.
   5. A "needs attention" list on the overview shows every episode whose doctor's note is still pending or that has not been submitted, and both it and the near-limit flags recompute on app open — deleting or editing an episode clears a flag that no longer applies.
 
-**Plans**: 4/5 plans executed
+**Plans**: 5/5 plans executed
 
 Plans:
 **Wave 1**
@@ -135,7 +135,7 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 
-- [ ] 03-05-PLAN.md — Settings "Yearly limits" and "Parent names": zod-validated config writes with duplicate-year recovery, the carried-forward note, the not-legal-advice disclaimer, and a live PocketBase probe
+- [x] 03-05-PLAN.md — Settings "Yearly limits" and "Parent names": zod-validated config writes with duplicate-year recovery, the carried-forward note, the not-legal-advice disclaimer, and a live PocketBase probe
 
 **UI hint**: yes
 
@@ -191,7 +191,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Shared Household Account | 3/3 | In Progress|  |
 | 2. Sick-Day Logging & Paperwork | 3/3 | In Progress|  |
-| 3. Quota Overview, Limits & Alerts | 4/5 | In Progress|  |
+| 3. Quota Overview, Limits & Alerts | 5/5 | In Progress|  |
 | 4. Home-Screen App, Offline Viewing & Year Summary | 0/TBD | Not started | - |
 
 ## Requirement Coverage
