@@ -61,3 +61,14 @@
   line-height: var(--leading-label);
   color: var(--color-destructive);
 }
+
+/* The offline mutation gate's helper line (PWA-03) — deliberately NOT the
+   destructive color: being offline is an expected state, not a failure. */
+.offlineNotice {
+  display: block;
+  margin-top: var(--space-sm);
+  font-size: var(--text-label);
+  font-weight: var(--font-regular);
+  line-height: var(--leading-label);
+  color: var(--color-text-secondary);
+}

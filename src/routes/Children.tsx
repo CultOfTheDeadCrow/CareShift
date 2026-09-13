@@ -192,6 +192,7 @@ export function Children() {
               onRestore={handleRestore}
               restoringId={restore.isPending ? (restore.variables ?? null) : null}
               restoreFailed={restore.isError}
+              online={online}
             />
           ) : null}
         </>

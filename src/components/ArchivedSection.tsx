@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 
 import type { Child } from '../hooks/useChildren';
 import { bornLine } from '../lib/childDisplay';
+import { OFFLINE_GATE_COPY } from '../lib/offlineCopy';
 import { ChevronRight } from './icons';
 import { ListRow } from './ListRow';
 import styles from './ArchivedSection.module.css';
@@ -13,6 +14,10 @@ export interface ArchivedSectionProps {
   restoringId: string | null;
   /** The last restore attempt failed. */
   restoreFailed: boolean;
+  /** The offline mutation gate (PWA-03, CR-01) — Restore fires a real mutation,
+   *  so it must disable itself and show `OFFLINE_GATE_COPY` while offline, the
+   *  same as every other gated control (see `Children.tsx`'s archive dialog). */
+  online: boolean;
 }
 
 const SAVE_FAILED = "Couldn't save. Check your connection and try again.";
@@ -27,6 +32,7 @@ export function ArchivedSection({
   onRestore,
   restoringId,
   restoreFailed,
+  online,
 }: ArchivedSectionProps) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
@@ -62,7 +68,7 @@ export function ArchivedSection({
                       <button
                         type="button"
                         className={styles.restore}
-                        disabled={restoringId === child.id}
+                        disabled={restoringId === child.id || !online}
                         onClick={() => onRestore(child.id)}
                       >
                         {restoringId === child.id ? 'Restoring…' : 'Restore'}
@@ -73,7 +79,11 @@ export function ArchivedSection({
               ))}
             </ul>
           )}
-          {restoreFailed ? (
+          {!online ? (
+            <p className={styles.offlineNotice} role="status" aria-live="polite">
+              {OFFLINE_GATE_COPY}
+            </p>
+          ) : restoreFailed ? (
             <p className={styles.saveError} role="status" aria-live="polite">
               {SAVE_FAILED}
             </p>
