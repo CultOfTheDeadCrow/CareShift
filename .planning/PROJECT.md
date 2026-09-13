@@ -18,7 +18,13 @@ entitlement and can decide which parent claims a given sick day.
 
 ### Validated
 
-(None yet — ship to validate)
+- ✓ Combined overview screen: per child, per parent, days used vs. remaining — Phase 3
+- ✓ Enforce/display the 15-days-per-child-per-parent limit (display + warn, never block) — Phase 3
+- ✓ Track a configurable per-parent overall cap across all children (default 35), stored per calendar year — Phase 3
+- ✓ Alert when a parent approaches the 15-day limit for a child — Phase 3
+- ✓ Alert when a parent approaches the per-parent overall cap — Phase 3
+- ✓ Reminder when a logged sick day has no doctor's note or is not yet submitted — Phase 3 (needs-attention list)
+- ✓ Annual reset — counts are scoped to a calendar year (no destructive reset) — Phase 3
 
 ### Active
 
@@ -26,15 +32,8 @@ entitlement and can decide which parent claims a given sick day.
 - [ ] Log a sick day: child, which parent, start/end date
 - [ ] Track doctor's-note (Kinderkrankenschein) status per sick day
 - [ ] Track insurance/employer submission status per sick day
-- [ ] Combined overview screen: per child, per parent, days used vs. remaining
 - [ ] Each logged day counts as one day (no working-day or holiday calculation)
-- [ ] Enforce/display the 15-days-per-child-per-parent limit
-- [ ] Track a configurable per-parent overall cap across all children (default 35)
-- [ ] Alert when a parent approaches the 15-day limit for a child
-- [ ] Alert when a parent approaches the per-parent overall cap
-- [ ] Reminder when a logged sick day has no doctor's note or is not yet submitted
 - [ ] Backfill sick days already taken earlier in the current year
-- [ ] Annual reset — counts are scoped to a calendar year (no destructive reset)
 - [ ] Manage children (add/edit/remove; optional birthdate)
 - [ ] Installable on a phone home screen and usable offline for viewing
 - [ ] Quick-log: two-tap sick-day entry from the home screen, defaults to today
@@ -108,6 +107,8 @@ entitlement and can decide which parent claims a given sick day.
 | Shared account has one recovery email | Only viable reset path for a no-personal-identity shared login | — Pending |
 | Phase 1 dev proceeds local-first against a local PocketBase instance; VPS deploy (Traefik/Podman/DNS) and the public frontend publish deferred to a follow-up plan | Hetzner VPS DNS record and non-interactive SSH were not set up yet at Phase 1 kickoff, and blocked all coding work behind infra provisioning. PocketBase's single-binary nature makes local dev fully viable for schema/auth/UI work; the real Traefik/Podman/public-HTTPS/cross-device proof is real work that still must happen before Phase 1 can be verified done, since the ROADMAP goal requires two real phones over the public internet. | Decided |
 | Frontend served from PocketBase `pb_public/` on the same Hetzner VPS — supersedes Cloudflare Pages (2026-09-08) | Self-hosting the backend removed the original reason for a separate static host. Serving the SPA from the same origin as the API means browser CORS disappears entirely (no `--origins` list to maintain; the T-01-04 CORS threat closes by elimination), no third-party US company (Cloudflare Inc.) sits in front of the app — consistent with the reason Appwrite Cloud was rejected — and there is one fewer service to operate. The lost Cloudflare Pages conveniences (global CDN, push-to-deploy) are immaterial for two users in Germany hitting a German VPS; deploy becomes a short GitHub Action that ships `dist/` into `pb_public/`. Cloudflare's proxy must never front the PocketBase API — that would TLS-terminate GDPR Art. 9 data at a US edge. | Decided |
+| Per-parent overall cap counts a distinct calendar date once, even when two children are both sick on that same date — not once per child per date | Phase 3's engine (`usedDaysForParent`) was built on a "distinct-date union across children" reading of QUOTA-02; flagged as an assumption needing explicit household confirmation (03-01/03-RESEARCH A1) rather than assumed silently. Confirmed by the household during Phase 3 UAT (2026-09-13). | Decided |
+| Three-tier quota-state escalation: plain "near" text, a filled "at limit" pill, a filled "+N over" pill — never a red/green pass-fail badge | Keeps the grid informational rather than alarming; matches D-11's warn-don't-block product stance and the no-blame-framing prohibition (confirmed no violation in Phase 3 UAT). | Decided |
 
 ## Evolution
 
@@ -127,4 +128,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-08-27 after initialization and requirements decisions*
+*Last updated: 2026-09-13 after Phase 3 (Quota Overview, Limits & Alerts)*

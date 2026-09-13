@@ -1,36 +1,36 @@
 ---
 gsd_state_version: 1.0
-current_phase: 03
-current_phase_name: Quota Overview, Limits & Alerts
-status: executing
-stopped_at: Completed 03-01-PLAN.md
-last_updated: "2026-09-13T05:40:22.204Z"
+current_phase: 1
+current_phase_name: Shared Household Account
+status: planning
+stopped_at: Phase 03 complete, ready to plan Phase 1
+last_updated: "2026-09-13T09:11:34.595Z"
 last_activity: 2026-09-13
-last_activity_desc: Phase 03 execution resumed (wave continue)
-state_head: 3763a69000239155ae1e2fcfa594af2596bd8157
+last_activity_desc: Phase 03 complete, transitioned to Phase 1
+state_head: 4e871699123a089bfbf2ea4cc7785b903c681d67
 progress:
   total_phases: 4
-  completed_phases: 0
+  completed_phases: 1
   total_plans: 11
-  completed_plans: 8
-  percent: 0
+  completed_plans: 11
+  percent: 25
 ---
 
 # Project State
 
 ## Project Reference
 
-See: .planning/PROJECT.md (updated 2026-08-27)
+See: .planning/PROJECT.md (updated 2026-09-13)
 
 **Core value:** At any moment, each parent can see how many Kinderkrankentage they have left — per child and against their per-parent cap — so they never unknowingly exceed the entitlement and can decide who claims a given sick day.
-**Current focus:** Phase 03 — Quota Overview, Limits & Alerts
+**Current focus:** Phase 1's deferred VPS-deploy follow-up (see note below) — NOT a fresh Phase 1 re-plan. Phases 1-3's application logic are all built; Phase 1's ROADMAP checkbox is unchecked only because its real Hetzner VPS deploy + two-phone verification was deferred to local-first dev (see Blockers/Concerns).
 
 ## Current Position
 
-Phase: 03 (Quota Overview, Limits & Alerts) — EXECUTING
-Plan: 1 of 5
-Status: Executing Phase 03
-Last activity: 2026-09-13 — Phase 03 execution resumed (wave continue)
+Phase: 1 — Shared Household Account
+Plan: Not started
+Status: Ready to plan
+Last activity: 2026-09-13 — Phase 03 complete, transitioned to Phase 1
 
 Progress: [░░░░░░░░░░] 0%
 
@@ -38,7 +38,7 @@ Progress: [░░░░░░░░░░] 0%
 
 **Velocity:**
 
-- Total plans completed: 0
+- Total plans completed: 5
 - Average duration: —
 - Total execution time: 0.0 hours
 
@@ -46,7 +46,7 @@ Progress: [░░░░░░░░░░] 0%
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 03 | 5 | - | - |
 
 **Recent Trend:**
 
@@ -101,9 +101,8 @@ None yet.
 [Issues that affect future work]
 
 - REQUIREMENTS.md originally stated 41 v1 requirements; the actual count is 44. Corrected in the traceability section.
-- Phase 3 is the highest-risk area: the quota engine needs year-boundary, DST (29 Mar / 25 Oct 2026), non-EU `TZ`, overlap and limit-boundary fixtures before it can be trusted.
 - Phase 4 needs a real iPhone for install, offline and update-flow testing — secure the device before that phase begins.
-- Phase 1 not yet verifiable end-to-end: Task 2 (public frontend publish + real phone sign-in) fully deferred, and Task 1's VPS/Traefik/pb_data-container-recreate criteria are unverified — a follow-up plan must provision the Hetzner VPS, serve the SPA from PocketBase `pb_public/` (same-origin, no CORS — supersedes Cloudflare Pages per PROJECT.md 2026-09-08), and re-run these.
+- Phase 1 not yet verifiable end-to-end: Task 2 (public frontend publish + real phone sign-in) fully deferred, and Task 1's VPS/Traefik/pb_data-container-recreate criteria are unverified — a follow-up plan must provision the Hetzner VPS, serve the SPA from PocketBase `pb_public/` (same-origin, no CORS — supersedes Cloudflare Pages per PROJECT.md 2026-09-08), and re-run these. This is the ONLY reason Phase 1's ROADMAP checkbox is unchecked and `phase.complete` resolved "next phase" back to Phase 1 after Phase 3 finished (2026-09-13) — it is not a request to re-plan or rebuild Phase 1's shared-account/children feature, which is fully built and shipped.
 
 ### Quick Tasks Completed
 
@@ -123,30 +122,30 @@ Items acknowledged and deferred at milestone close, most recent first:
 
 ## Session Continuity
 
-Last session: 2026-09-12T06:58:12.373Z
-Stopped at: Completed 03-01-PLAN.md
+Last session: 2026-09-13T09:20:00Z
+Stopped at: Phase 03 complete and transitioned (all gates passed)
 Resume file: None
 
-Phase 3 planning progress:
+Phase 3 closed out 2026-09-13:
 
-- 03-RESEARCH.md written + committed (481cb58) — HIGH confidence, no new deps, no migration.
-  Flagged for the planner/user: A1 per-parent cap = distinct-date union vs arithmetic sum;
-  A2 fallback direction for a year before the earliest year_configs row;
-  CI gap: deploy.yml runs `npm test` only, not `npm run test:tz`.
+- All 5 plans executed and merged (03-01 tracer slice through 03-05 Settings config),
+  365/365 tests passing under both host TZ and `America/Los_Angeles`, lint/typecheck clean.
+- Code review (03-REVIEW.md) found 4 warnings + 4 info, no blockers; all 4 warnings fixed
+  and verified (03-REVIEW-FIX.md, commits `4669c01`/`8d346a8`/`f72a382`/`841af54`).
+- Full 8-item human UAT (03-UAT.md) passed, including the household's explicit confirmation
+  of the per-parent-cap "distinct-date union" semantics and 3 judgment-tier policy sign-offs.
+  The 4 visual "Check C" truncation checks were verified via a throwaway static HTML repro
+  (published as a Claude artifact, built from the project's real component CSS) rather than
+  standing up full local infra for a pixel check — no code or product artifact depends on it.
+- Security audit (03-SECURITY.md) closed all 25 registered threats (20 mitigated, 4 accepted,
+  5× not-applicable for zero new dependencies) via L1/ASVS-1 grep-depth verification.
+- REQUIREMENTS.md traceability corrected for CONF-01/02/04 (a prior wave's tracking commit
+  had only updated ROADMAP.md).
+- PROJECT.md evolved: 7 requirements moved to Validated, 2 new decisions logged (per-parent-cap
+  semantics, three-tier quota-state escalation).
 
-- 03-VALIDATION.md written + committed (c069fbf) — Wave 0 = ~10 new test files under
-  src/lib/quota/ + *.flows.test.tsx, all must pass under `npm run test:tz`.
-
-- 03-UI-SPEC.md written (752e633) — quota grid, three state treatments (near/at_limit/over),
-  year switcher, needs-attention list, Settings "Yearly limits"/"Parent names" sections,
-  over-limit save dialog. gsd-ui-checker verified all 6 dimensions PASS, 0 blocking issues
-  (no revision loop needed). Post-approval ui-consideration-probe run (8eb9a3c) found 2
-  state-coverage rows the manual pass missed (Year switcher overflow — dismissed;
-  Needs-attention list partial — resolved); both added, 49 considerations total, 0 unresolved.
-
-- Next: /gsd-plan-phase 3.
-
-Note: .planning/phases/01-shared-household-account/.continue-here.md is STALE (dated
-2026-08-29T12:30, pre-CR-01-fix). CR-01 was closed (commits 6fc98ae, 29b1227) and
-/gsd-secure-phase 01 ran SECURED afterward. Phase 01 remaining work = follow-up infra
-plan only (VPS deploy + SPA served from PocketBase pb_public/ + two-phone UAT).
+Next: see the "Current focus" note above — `phase.complete` resolved the roadmap's next
+incomplete phase back to **Phase 1**, solely because of its deferred VPS-deploy/two-phone
+follow-up (Phase 1's actual account/children feature is done and shipped). Decide whether to
+tackle that infra follow-up now or move on to planning Phase 4 and revisit Phase 1's deploy
+gap later — both are reasonable; this is a product/ops sequencing call, not a code question.

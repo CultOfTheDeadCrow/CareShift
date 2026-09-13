@@ -24,7 +24,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 - [ ] **Phase 1: Shared Household Account** - Both parents sign in to one EU-hosted account and manage the household's children
 - [ ] **Phase 2: Sick-Day Logging & Paperwork** - Record, correct and review every sick-day episode with its doctor's-note and insurance status
-- [ ] **Phase 3: Quota Overview, Limits & Alerts** - See days used and left per child and against each parent's cap, for any year, with warnings before running out
+- [x] **Phase 3: Quota Overview, Limits & Alerts** - See days used and left per child and against each parent's cap, for any year, with warnings before running out (completed 2026-09-13)
 - [ ] **Phase 4: Home-Screen App, Offline Viewing & Year Summary** - Install to both phones, read last-synced data offline, and export a year's claims
 
 ## Phase Details
@@ -191,7 +191,7 @@ Phases execute in numeric order: 1 → 2 → 3 → 4
 |-------|----------------|--------|-----------|
 | 1. Shared Household Account | 3/3 | In Progress|  |
 | 2. Sick-Day Logging & Paperwork | 3/3 | In Progress|  |
-| 3. Quota Overview, Limits & Alerts | 5/5 | In Progress|  |
+| 3. Quota Overview, Limits & Alerts | 5/5 | Complete    | 2026-09-13 |
 | 4. Home-Screen App, Offline Viewing & Year Summary | 0/TBD | Not started | - |
 
 ## Requirement Coverage
