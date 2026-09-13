@@ -45,7 +45,7 @@ Requirements for initial release. Each maps to a roadmap phase.
 ### Quota & Overview
 
 - [x] **QUOTA-01**: For a given year, the app shows each parent's days used and days remaining for each child, against the per-child limit
-- [ ] **QUOTA-02**: For a given year, the app shows each parent's total days used across all children against the per-parent overall cap
+- [x] **QUOTA-02**: For a given year, the app shows each parent's total days used across all children against the per-parent overall cap
 - [x] **QUOTA-03**: The home screen is a combined overview: children × parents, each cell showing used / limit, plus a per-parent overall-cap row
 - [x] **QUOTA-04**: All counts are derived from logged episodes filtered by year — no stored counters, no destructive annual reset
 - [ ] **QUOTA-05**: User can switch the displayed year; past years remain viewable and unchanged
@@ -61,8 +61,8 @@ Requirements for initial release. Each maps to a roadmap phase.
 
 ### Alerts
 
-- [ ] **ALERT-01**: The overview flags when a parent is near a per-child limit (at or below a small fixed number of days remaining)
-- [ ] **ALERT-02**: The overview flags when a parent is near the per-parent overall cap
+- [x] **ALERT-01**: The overview flags when a parent is near a per-child limit (at or below a small fixed number of days remaining)
+- [x] **ALERT-02**: The overview flags when a parent is near the per-parent overall cap
 - [ ] **ALERT-03**: A "needs attention" list surfaces episodes whose doctor's-note is still pending or whose submission status is "not submitted"
 - [ ] **ALERT-04**: Alerts are in-app derived state, recomputed when the app opens — no push notifications, no background jobs
 
@@ -146,7 +146,7 @@ Which phases cover which requirements. Populated during roadmap creation.
 | DOC-02 | Phase 2 | Complete |
 | DOC-03 | Phase 2 | Pending |
 | QUOTA-01 | Phase 3 | Complete |
-| QUOTA-02 | Phase 3 | Pending |
+| QUOTA-02 | Phase 3 | Complete |
 | QUOTA-03 | Phase 3 | Complete |
 | QUOTA-04 | Phase 3 | Complete |
 | QUOTA-05 | Phase 3 | Pending |
@@ -156,8 +156,8 @@ Which phases cover which requirements. Populated during roadmap creation.
 | CONF-02 | Phase 3 | Pending |
 | CONF-03 | Phase 3 | Complete |
 | CONF-04 | Phase 3 | Pending |
-| ALERT-01 | Phase 3 | Pending |
-| ALERT-02 | Phase 3 | Pending |
+| ALERT-01 | Phase 3 | Complete |
+| ALERT-02 | Phase 3 | Complete |
 | ALERT-03 | Phase 3 | Pending |
 | ALERT-04 | Phase 3 | Pending |
 | PWA-01 | Phase 4 | Pending |
