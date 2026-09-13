@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { isAborted, isDuplicateId, isUnauthorized } from './errors';
+import { isAborted, isDuplicateField, isDuplicateId, isUnauthorized } from './errors';
 
 // Shapes mirror the PocketBase SDK's ClientResponseError: a numeric `status`,
 // a `response` object holding the parsed body ({ data: { <field>: { code } } }),
@@ -28,6 +28,18 @@ const abortError = { status: 0, response: {}, isAbort: true };
 
 const networkError = new Error('Failed to fetch');
 
+// The year_configs unique-year index rejection (03-RESEARCH Assumption A4) —
+// same 400 + per-field shape as the duplicate-id error, but on `year`.
+const duplicateYearError = {
+  status: 400,
+  response: {
+    data: { year: { code: 'validation_not_unique', message: 'Value must be unique.' } },
+    message: 'Failed to create record.',
+    status: 400,
+  },
+  isAbort: false,
+};
+
 describe('isDuplicateId', () => {
   it('is true for a 400 carrying a per-field id error', () => {
     expect(isDuplicateId(duplicateIdError)).toBe(true);
@@ -49,6 +61,30 @@ describe('isDuplicateId', () => {
     expect(
       isDuplicateId({ status: 400, response: { data: { name: { code: 'validation_required' } } } }),
     ).toBe(false);
+  });
+});
+
+describe('isDuplicateField', () => {
+  it('is true for a 400 carrying a not-unique code on the requested field (year)', () => {
+    expect(isDuplicateField(duplicateYearError, 'year')).toBe(true);
+  });
+
+  it('is false for a 400 on a different field', () => {
+    expect(isDuplicateField(duplicateYearError, 'id')).toBe(false);
+    expect(isDuplicateField(duplicateIdError, 'year')).toBe(false);
+  });
+
+  it('is false for a 404', () => {
+    expect(isDuplicateField(notFoundError, 'year')).toBe(false);
+  });
+
+  it('is false for a non-PocketBase error', () => {
+    expect(isDuplicateField(networkError, 'year')).toBe(false);
+  });
+
+  it('isDuplicateId keeps its existing behaviour (id field only)', () => {
+    expect(isDuplicateId(duplicateIdError)).toBe(true);
+    expect(isDuplicateId(duplicateYearError)).toBe(false);
   });
 });
 
