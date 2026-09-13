@@ -37,13 +37,21 @@ import type { PersistQueryClientOptions } from '@tanstack/react-query-persist-cl
 
 // idb-keyval's get/set/del are genuinely async; createAsyncStoragePersister's
 // storage interface awaits every call, which is what makes this adapter
-// correct (see the file-header note above).
+// correct (see the file-header note above). The object literal already
+// structurally satisfies `createAsyncStoragePersister`'s expected
+// `AsyncStorage<string> | undefined | null` parameter type (idb-keyval's
+// Promise-returning get/set/del are assignable to that interface's
+// `MaybePromise<...>` members) — no cast is needed, and WR-02 (04-REVIEW.md)
+// flagged the previous `as unknown as Storage` cast as actively harmful: it
+// pointed at the unrelated, synchronous browser Web Storage DOM interface
+// instead, silently discarding TypeScript's ability to catch a future
+// shape mismatch here.
 export const idbPersister = createAsyncStoragePersister({
   storage: {
     getItem: (key: string) => get(key),
     setItem: (key: string, value: string) => set(key, value),
     removeItem: (key: string) => del(key),
-  } as unknown as Storage,
+  },
   key: 'careshift-query-cache',
 });
 
