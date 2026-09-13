@@ -1,0 +1,41 @@
+/*
+ * Neutral, not amber — installing is not a "you owe an action" state
+ * (04-UI-SPEC Color). Never --color-status-attention, never an accent
+ * background on the banner itself — only the Install button is accent.
+ * Matches OfflineBanner's sticky-top treatment; stacks directly below it.
+ */
+.banner {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--color-surface);
+  border-bottom: var(--border-w) solid var(--color-border);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  padding: var(--space-md);
+  color: var(--color-text-secondary);
+}
+
+.text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--text-body);
+  font-weight: var(--font-regular);
+  line-height: var(--leading-body);
+  color: var(--color-text-primary);
+}
+
+.dismiss {
+  flex-shrink: 0;
+  width: var(--tap-min);
+  height: var(--tap-min);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--color-text-secondary);
+}

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -129,7 +129,7 @@ describe('InstallPrompt — dismiss control', () => {
     setPlatform({ canInstall: true, ios: false, standalone: false });
     const { container, unmount } = render(<InstallPrompt />);
 
-    screen.getByRole('button', { name: 'Dismiss' }).click();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     expect(screen.queryByText(ANDROID_TEXT)).not.toBeInTheDocument();
 
     unmount();
@@ -141,7 +141,7 @@ describe('InstallPrompt — dismiss control', () => {
   it('the Android dismissal and the iOS dismissal use different storage keys', () => {
     setPlatform({ canInstall: true, ios: false, standalone: false });
     const { unmount } = render(<InstallPrompt />);
-    screen.getByRole('button', { name: 'Dismiss' }).click();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
     unmount();
 
     setPlatform({ canInstall: false, ios: true, standalone: false });
