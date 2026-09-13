@@ -172,8 +172,25 @@ table with a `shown` flag.
   4. After a new version is deployed, an already-installed app picks it up on next open instead of staying on the old build.
   5. For a chosen year the app produces a per-child summary listing each claimed episode with its dates, day count, parent and both paperwork statuses, and that summary can be saved or shared from the phone.
 
-**Plans**: TBD
+**Plans**: 4 plans
 **UI hint**: yes
+
+Plans:
+**Wave 1**
+
+- [ ] 04-01-PLAN.md — Tracer: the built app becomes an installable, silently self-updating PWA whose last-synced data survives a cold, network-less open, plus the app-wide offline/staleness banner
+
+**Wave 2** *(blocked on Wave 1 completion)*
+
+- [ ] 04-02-PLAN.md — Install UX on both platforms: the `src/platform/` seam, the Android install button and the iOS Share-then-Add-to-Home-Screen banner, the one-time offline-ready toast, and the permanent Settings "Install app" section
+
+**Wave 3** *(blocked on Wave 2 completion)*
+
+- [ ] 04-03-PLAN.md — Offline mutation gate across all six write controls, one shared hook and one shared sentence, fenced by a source-scan guard
+
+**Wave 4** *(blocked on Wave 3 completion)*
+
+- [ ] 04-04-PLAN.md — Year summary export: the pure per-child grouping, the `/summary` print-styled screen with `window.print()` and the plain-text share/clipboard fallback, and the Settings entry point
 
 Notes:
 
