@@ -4,23 +4,25 @@
   "phase": "04",
   "phase_name": "Home-Screen App, Offline Viewing & Year Summary",
   "phase_dir": ".planning/phases/04-home-screen-app-offline-viewing-year-summary",
-  "plan": 1,
-  "task": 2,
-  "total_tasks": 2,
+  "plan": 2,
+  "task": 0,
+  "total_tasks": 0,
   "status": "paused",
   "completed_tasks": [
-    {"id": 1, "name": "Tracer — installable PWA manifest, self-updating SW, offline query cache", "status": "done", "commit": "b5d271d (feat), 171a797 (RED test)"}
+    {"id": 1, "name": "Wave 1 / plan 04-01 — Tracer: installable PWA manifest, self-updating SW, offline query cache, app-wide OfflineBanner", "status": "done", "commit": "merged to main at aa4799c; STATE/ROADMAP synced at 9584914"}
   ],
   "remaining_tasks": [
-    {"id": 2, "name": "useOnlineStatus, relativeTime, app-wide OfflineBanner", "status": "in_progress", "progress": "RED commit dc2f5e9 done (failing tests for useOnlineStatus/relativeTime/OfflineBanner). GREEN phase in progress: src/components/icons/index.tsx modified + src/components/OfflineBanner.tsx, src/hooks/useOnlineStatus.ts, src/lib/relativeTime.ts written but UNCOMMITTED in the worktree at time of pause."}
+    {"id": 2, "name": "Wave 2 / plan 04-02 — home-screen install prompt (Android + iOS hint)", "status": "not_started"},
+    {"id": 3, "name": "Wave 3 / plan 04-03 — offline viewing loop: read + block writes", "status": "not_started"},
+    {"id": 4, "name": "Wave 4 / plan 04-04 — year summary export for Krankenkasse", "status": "not_started"}
   ],
   "blockers": [],
   "async_jobs": [],
   "human_actions_pending": [],
-  "decisions": [],
-  "uncommitted_files": [
-    "(in worktree .claude/worktrees/agent-a63c80bdd4af253db, NOT main checkout) src/components/icons/index.tsx (modified), src/components/OfflineBanner.tsx (new), src/hooks/useOnlineStatus.ts (new), src/lib/relativeTime.ts (new)"
+  "decisions": [
+    {"decision": "Dispatch model: one gsd-executor subagent per wave, isolation=\"worktree\", model=\"sonnet\", sequential across waves", "rationale": "executor_model resolved to \"sonnet\" from init.execute-phase; every wave in phase 4 has exactly one plan and waves form a strict depends_on chain (04-01 -> 04-02 -> 04-03 -> 04-04) so there is no real parallelism to exploit within a wave", "phase": "04"}
   ],
-  "next_action": "Check whether background subagent a63c80bdd4af253db (gsd-executor, Wave 1 / plan 04-01) is still running via ListAgents before doing anything else. If still running: wait for its completion notification, do not re-dispatch. If it has completed or died: inspect worktree at .claude/worktrees/agent-a63c80bdd4af253db (branch worktree-agent-a63c80bdd4af253db, forked from bd30d25e1ddf6235b21843ea3ee5f882379949ad) for a committed SUMMARY.md; if present, run the record-agent + cleanup-wave merge steps below and continue to Wave 2 (plan 04-02); if absent and the agent is dead, decide whether to resume the worktree manually (finish Task 2's GREEN commit + SUMMARY.md) or discard and re-dispatch a fresh executor for 04-01 from the same base.",
-  "context_notes": "Running /gsd-execute-phase 4 (CareShift). Phase 4 has 4 plans across 4 waves, each wave = 1 plan, strictly sequential (04-01 -> 04-02 -> 04-03 -> 04-04 via depends_on). Isolation model resolved to harness-worktree (Claude Code isolation=\"worktree\"). Dispatched Wave 1 (plan 04-01, the PWA/offline-banner tracer plan) as a background gsd-executor subagent in its own worktree; it was still running when /gsd-pause-work was invoked. STATE.md was already updated via `gsd_run query state.begin-phase --phase 04` before dispatch (Status/Last Activity/Current focus reflect phase-4-started; this predates the pause and is fine to keep). No worktree merge has happened yet — main is still exactly at bd30d25 (the phase-4-planned commit). A wave-scoped worktree manifest was created at a scratchpad tmp path for this session only (not durable across sessions) — a resuming session should just re-derive worktree state via `git worktree list` / `git -C <worktree> log` rather than trying to recover that manifest file."
+  "uncommitted_files": [],
+  "next_action": "Resume /gsd-execute-phase 4 (or /gsd-resume-work) to dispatch Wave 2 (plan 04-02). Main is clean and fully merged through Wave 1 at commit 9584914 — no live subagents remain, no worktrees remain (`git worktree list` shows only the main checkout). Just continue the normal wave loop from Wave 2.",
+  "context_notes": "Wave 1 (plan 04-01) finished successfully while the session was paused: 389/389 tests passing, build/lint/tsc clean, SUMMARY.md written. It was merged back to main (commit aa4799c) and STATE.md/ROADMAP.md updated centrally (commit 9584914) after the pause was already in effect, since that work was already in flight and merging it is just closing out work that existed before the pause rather than starting new work. Two minor deviations were recorded in 04-01-SUMMARY.md: swapped to @tanstack/query-async-storage-persister (same 5.102.8 line) because the sync persister doesn't await IndexedDB reads; used the plan's documented Pillow-script fallback for PWA icon generation due to a peer-dependency conflict between @vite-pwa/assets-generator@2.0.0 and vite-plugin-pwa@1.3.0. Neither affects Wave 2+."
 }
