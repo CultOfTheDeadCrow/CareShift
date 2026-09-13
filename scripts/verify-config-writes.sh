@@ -57,11 +57,22 @@ d=json.load(sys.stdin)
 print(eval(sys.argv[1]))' "$2"
 }
 
+# jbody_str <key1> <value1> [<key2> <value2> ...] -> a JSON object literal
+# with every value safely escaped via python3's json.dumps (WR-04), instead
+# of raw `"...${var}..."` string interpolation — which breaks (or, in the
+# restore-PATCH case, silently fails to restore the original value) if any
+# value ever contains a `"` or `\` (e.g. a display_name like `O"Brien`).
+jbody_str() {
+  python3 -c 'import json,sys
+args = sys.argv[1:]
+print(json.dumps(dict(zip(args[0::2], args[1::2]))))' "$@"
+}
+
 # --- superuser auth --------------------------------------------------------
 su_login="$(curl -s --max-time 10 \
   -X POST "${PB_URL}/api/collections/_superusers/auth-with-password" \
   -H 'Content-Type: application/json' \
-  -d "{\"identity\":\"${PB_SUPERUSER_EMAIL}\",\"password\":\"${PB_SUPERUSER_PASSWORD}\"}")"
+  -d "$(jbody_str identity "${PB_SUPERUSER_EMAIL}" password "${PB_SUPERUSER_PASSWORD}")")"
 su_token="$(jget "$su_login" 'd.get("token","")')"
 [ -n "$su_token" ] || fail "could not authenticate as superuser at ${PB_URL}"
 
@@ -72,7 +83,7 @@ create_user="$(curl -s --max-time 10 \
   -X POST "${PB_URL}/api/collections/users/records" \
   -H 'Content-Type: application/json' \
   -H "Authorization: ${su_token}" \
-  -d "{\"email\":\"${throwaway_email}\",\"password\":\"${throwaway_pw}\",\"passwordConfirm\":\"${throwaway_pw}\"}")"
+  -d "$(jbody_str email "${throwaway_email}" password "${throwaway_pw}" passwordConfirm "${throwaway_pw}")")"
 throwaway_user_id="$(jget "$create_user" 'd.get("id","")')"
 [ -n "$throwaway_user_id" ] || fail "superuser could not create throwaway users record: ${create_user}"
 
@@ -86,7 +97,7 @@ trap cleanup EXIT
 user_login="$(curl -s --max-time 10 \
   -X POST "${PB_URL}/api/collections/users/auth-with-password" \
   -H 'Content-Type: application/json' \
-  -d "{\"identity\":\"${throwaway_email}\",\"password\":\"${throwaway_pw}\"}")"
+  -d "$(jbody_str identity "${throwaway_email}" password "${throwaway_pw}")")"
 user_token="$(jget "$user_login" 'd.get("token","")')"
 [ -n "$user_token" ] || fail "throwaway users record could not sign in"
 
@@ -102,7 +113,7 @@ update_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
   -X PATCH "${PB_URL}/api/collections/parents/records/${PARENT_ID}" \
   -H 'Content-Type: application/json' \
   -H "Authorization: ${user_token}" \
-  -d "{\"display_name\":\"${temp_name}\"}")"
+  -d "$(jbody_str display_name "${temp_name}")")"
 [ "$update_code" = "200" ] || fail "authenticated display_name update returned ${update_code}, expected 200 (A5: parents.updateRule)"
 
 after_record="$(curl -s --max-time 10 "${PB_URL}/api/collections/parents/records/${PARENT_ID}" \
@@ -114,7 +125,7 @@ restore_code="$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 \
   -X PATCH "${PB_URL}/api/collections/parents/records/${PARENT_ID}" \
   -H 'Content-Type: application/json' \
   -H "Authorization: ${user_token}" \
-  -d "{\"display_name\":\"${original_name}\"}")"
+  -d "$(jbody_str display_name "${original_name}")")"
 [ "$restore_code" = "200" ] || fail "could not restore ${PARENT_ID}'s original display_name '${original_name}' (HTTP ${restore_code}) — MANUAL FIXUP NEEDED"
 pass "authenticated (non-superuser) display_name update on parents succeeds and round-trips (A5): HTTP ${update_code}, restored to '${original_name}'"
 
@@ -130,7 +141,8 @@ dup_body="$(curl -s --max-time 10 \
   -X POST "${PB_URL}/api/collections/year_configs/records" \
   -H 'Content-Type: application/json' \
   -H "Authorization: ${user_token}" \
-  -d "{\"year\":${target_year},\"per_child_limit\":1,\"per_parent_cap\":1}")"
+  -d "$(python3 -c 'import json,sys
+print(json.dumps({"year": int(sys.argv[1]), "per_child_limit": 1, "per_parent_cap": 1}))' "${target_year}")")"
 dup_id="$(jget "$dup_body" 'd.get("id","")')"
 if [ -n "$dup_id" ]; then
   # Clean up immediately — a create actually succeeded, which contradicts A4.
