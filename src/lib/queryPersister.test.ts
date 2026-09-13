@@ -27,11 +27,11 @@ describe('queryPersister (PWA-02)', () => {
     const payload = {
       timestamp: Date.now(),
       buster: '',
-      cacheState: { queries: [], mutations: [] },
+      clientState: { queries: [], mutations: [] },
     };
 
     await persistOptions.persister.persistClient(payload);
-    expect(set).toHaveBeenCalledWith('careshift-query-cache', payload);
+    expect(set).toHaveBeenCalledWith('careshift-query-cache', JSON.stringify(payload));
 
     const restored = await persistOptions.persister.restoreClient();
     expect(get).toHaveBeenCalledWith('careshift-query-cache');
