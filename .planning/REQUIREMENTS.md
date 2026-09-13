@@ -68,8 +68,8 @@ Requirements for initial release. Each maps to a roadmap phase.
 
 ### Export
 
-- [ ] **EXP-01**: User can produce a per-child summary for a chosen year listing each claimed episode with its dates, day count, parent, and both paperwork statuses
-- [ ] **EXP-02**: The summary can be saved or shared from the device (e.g. printable view or file)
+- [x] **EXP-01**: User can produce a per-child summary for a chosen year listing each claimed episode with its dates, day count, parent, and both paperwork statuses
+- [x] **EXP-02**: The summary can be saved or shared from the device (e.g. printable view or file)
 
 ### PWA
 
@@ -164,8 +164,8 @@ Which phases cover which requirements. Populated during roadmap creation.
 | PWA-02 | Phase 4 | Complete |
 | PWA-03 | Phase 4 | Complete |
 | PWA-04 | Phase 4 | Complete |
-| EXP-01 | Phase 4 | Pending |
-| EXP-02 | Phase 4 | Pending |
+| EXP-01 | Phase 4 | Complete |
+| EXP-02 | Phase 4 | Complete |
 
 **Coverage:**
 
