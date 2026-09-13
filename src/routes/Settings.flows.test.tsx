@@ -20,6 +20,11 @@ const h = vi.hoisted(() => ({
   upsertYearConfig: vi.fn(),
   renameParent: vi.fn(),
   logout: vi.fn(),
+  isIosSafari: vi.fn(),
+  isStandalone: vi.fn(),
+  canInstall: vi.fn(),
+  promptInstall: vi.fn(),
+  subscribeInstallAvailability: vi.fn(),
 }));
 
 vi.mock('../api/entries', () => ({
@@ -40,6 +45,17 @@ vi.mock('../api/config', () => ({
 vi.mock('../api/auth', () => ({
   logout: h.logout,
   getSession: vi.fn(() => null),
+}));
+
+vi.mock('../platform/ios', () => ({
+  isIosSafari: h.isIosSafari,
+  isStandalone: h.isStandalone,
+}));
+
+vi.mock('../platform/installPrompt', () => ({
+  canInstall: h.canInstall,
+  promptInstall: h.promptInstall,
+  subscribeInstallAvailability: h.subscribeInstallAvailability,
 }));
 
 import { useParents } from '../hooks/useParents';
@@ -116,9 +132,18 @@ beforeEach(() => {
     h.upsertYearConfig,
     h.renameParent,
     h.logout,
+    h.isIosSafari,
+    h.isStandalone,
+    h.canInstall,
+    h.promptInstall,
+    h.subscribeInstallAvailability,
   ]) {
     fn.mockReset();
   }
+  h.isIosSafari.mockReturnValue(false);
+  h.isStandalone.mockReturnValue(false);
+  h.canInstall.mockReturnValue(false);
+  h.subscribeInstallAvailability.mockReturnValue(() => {});
 
   h.store.parents = PARENTS.map((p) => ({ ...p }));
   h.listParents.mockImplementation(async () => h.store.parents.map((p) => ({ ...p })));
@@ -366,5 +391,78 @@ describe('Settings — Parent names section', () => {
     expect(await screen.findByText('Enter a name.')).toBeInTheDocument();
     expect(screen.queryAllByText('Enter a name.')).toHaveLength(1);
     expect(h.renameParent).not.toHaveBeenCalled();
+  });
+});
+
+describe('Settings — Install app section (D-08, Task 3)', () => {
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('Android/desktop, not installed: shows the heading, body and Install app button; clicking it calls promptInstall once', async () => {
+    h.canInstall.mockReturnValue(true);
+    h.isIosSafari.mockReturnValue(false);
+    h.isStandalone.mockReturnValue(false);
+    h.promptInstall.mockResolvedValue('accepted');
+    const user = userEvent.setup();
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    expect(screen.getByRole('heading', { name: 'Install app' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Add CareShift to your home screen for quick access.'),
+    ).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Install app' });
+    await user.click(button);
+    expect(h.promptInstall).toHaveBeenCalledTimes(1);
+  });
+
+  it('iOS Safari, not standalone: shows the heading and body, and no button', async () => {
+    h.canInstall.mockReturnValue(false);
+    h.isIosSafari.mockReturnValue(true);
+    h.isStandalone.mockReturnValue(false);
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    expect(screen.getByRole('heading', { name: 'Install app' })).toBeInTheDocument();
+    expect(
+      screen.getByText('Tap Share, then "Add to Home Screen" to install CareShift.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Install app' })).not.toBeInTheDocument();
+  });
+
+  it('already installed: shows the heading and confirmation body, and no button', async () => {
+    h.canInstall.mockReturnValue(false);
+    h.isIosSafari.mockReturnValue(false);
+    h.isStandalone.mockReturnValue(true);
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    expect(screen.getByRole('heading', { name: 'Install app' })).toBeInTheDocument();
+    expect(screen.getByText('CareShift is installed on this device.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Install app' })).not.toBeInTheDocument();
+  });
+
+  it('renders even when the top banner dismissal flag is set in local storage', async () => {
+    localStorage.setItem('careshift.install.dismissed.android', '1');
+    h.canInstall.mockReturnValue(true);
+    h.isIosSafari.mockReturnValue(false);
+    h.isStandalone.mockReturnValue(false);
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    expect(screen.getByRole('heading', { name: 'Install app' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Install app' })).toBeInTheDocument();
+  });
+
+  it('section order: Yearly limits, then Parent names, then Install app, then Sign out', async () => {
+    h.canInstall.mockReturnValue(true);
+    renderSettings();
+
+    await screen.findByLabelText('Per-child limit');
+    const bodyText = document.body.textContent ?? '';
+    expect(bodyText.indexOf('Yearly limits')).toBeLessThan(bodyText.indexOf('Parent names'));
+    expect(bodyText.indexOf('Parent names')).toBeLessThan(bodyText.indexOf('Install app'));
+    expect(bodyText.indexOf('Install app')).toBeLessThan(bodyText.indexOf('Sign out'));
   });
 });
