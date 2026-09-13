@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useId, useRef } from 'react';
+import { useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { NoteStatus, SubmissionStatus } from '../hooks/useEntries';
+import { useModalA11y } from '../hooks/useModalA11y';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { OFFLINE_GATE_COPY } from '../lib/offlineCopy';
 import { Button } from './Button';
@@ -28,16 +29,14 @@ export interface StatusSheetProps {
   onClose: () => void;
 }
 
-const FOCUSABLE =
-  'a[href], button:not([disabled]), textarea, input, select, [tabindex]:not([tabindex="-1"])';
-
 /**
  * The inline paperwork-status editor (D-20 / DOC-03) — a bottom sheet that reuses
- * every bit of Dialog.tsx's a11y machinery (portal to the document body, a
- * backdrop that closes on a mousedown on itself, an Escape + Tab focus trap, a
- * body-scroll lock, and opener-focus restore on unmount). Only the panel
- * position and its content differ: it is anchored to the bottom edge and its
- * body is the shared `StatusFields` pair, not a re-implementation.
+ * every bit of Dialog.tsx's a11y machinery via the shared `useModalA11y` hook
+ * (WR-03, 04-REVIEW.md): portal to the document body, a backdrop that closes
+ * on a mousedown on itself, an Escape + Tab focus trap, a body-scroll lock,
+ * and opener-focus restore on unmount. Only the panel position and its
+ * content differ: it is anchored to the bottom edge and its body is the
+ * shared `StatusFields` pair, not a re-implementation.
  *
  * Each radio change is applied optimistically by the parent; a failed write
  * reverts the control and renders `error` here with the sheet still open. The
@@ -53,7 +52,6 @@ export function StatusSheet({
   onClose,
 }: StatusSheetProps) {
   const panelRef = useRef<HTMLDivElement>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
   const id = useId();
   const titleId = `${id}-title`;
 
@@ -61,53 +59,7 @@ export function StatusSheet({
   // gated surface; no prop-drilling from History.tsx.
   const online = useOnlineStatus();
 
-  const handleKeyDown = useCallback(
-    (event: React.KeyboardEvent<HTMLDivElement>) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        onClose();
-        return;
-      }
-      if (event.key !== 'Tab') return;
-
-      const panel = panelRef.current;
-      if (!panel) return;
-      const items = Array.from(
-        panel.querySelectorAll<HTMLElement>(FOCUSABLE),
-      ).filter((el) => el.offsetParent !== null);
-      if (items.length === 0) return;
-
-      const first = items[0];
-      const last = items[items.length - 1];
-      const active = document.activeElement as HTMLElement | null;
-
-      if (event.shiftKey && active === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && active === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    },
-    [onClose],
-  );
-
-  useEffect(() => {
-    if (!open) return;
-
-    openerRef.current = document.activeElement as HTMLElement | null;
-    const panel = panelRef.current;
-    const firstFocusable = panel?.querySelector<HTMLElement>(FOCUSABLE);
-    firstFocusable?.focus();
-
-    const { overflow } = document.body.style;
-    document.body.style.overflow = 'hidden';
-
-    return () => {
-      document.body.style.overflow = overflow;
-      openerRef.current?.focus?.();
-    };
-  }, [open]);
+  const { handleKeyDown } = useModalA11y(open, panelRef, onClose);
 
   if (!open) return null;
 
