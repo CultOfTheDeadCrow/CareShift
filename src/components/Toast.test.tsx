@@ -21,6 +21,12 @@ describe('Toast', () => {
     expect(region.querySelector('svg')).toBeInTheDocument();
   });
 
+  it('carries data-role="app-banner" so YearSummary\'s @media print rule hides it (WR-01)', () => {
+    render(<Toast message="Hello there" onDismiss={() => {}} />);
+
+    expect(screen.getByRole('status')).toHaveAttribute('data-role', 'app-banner');
+  });
+
   it('calls onDismiss exactly once after 4000ms of fake time', () => {
     const onDismiss = vi.fn();
     render(<Toast message="Hi" onDismiss={onDismiss} />);
