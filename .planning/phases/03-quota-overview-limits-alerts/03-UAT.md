@@ -44,22 +44,6 @@ result: pass
 expected: The app never silently overwrites, auto-corrects, or migrates a user-saved limit — a year's saved numbers change only through an explicit user save in Settings for that year. (Code review found no violation; this is a judgment-tier sign-off.)
 result: pass
 
-### 5. Per-parent-cap semantics confirmation (03-01 Flagged Assumption / 03-RESEARCH A1)
-expected: Household agrees that two children sick on the same calendar date count as ONE day against that parent's overall cap, not two (the adopted "distinct-date union across children" interpretation of QUOTA-02).
-result: [pending]
-
-### 6. QUOTA-03 no-blame-framing prohibition sign-off
-expected: The quota grid never reads as a comparison or scoreboard between the two parents — both parents' rows use identical typography/treatment with no ranking or comparison copy. (Code review found no violation; this is a judgment-tier sign-off.)
-result: [pending]
-
-### 7. QUOTA-07 no-legal-advice-framing prohibition sign-off
-expected: No Phase 3 copy frames a number as legal advice or entitlement — every string refers to "the limit you set" / "the overall cap you set", never statutory entitlement. (Code review found no violation; this is a judgment-tier sign-off.)
-result: [pending]
-
-### 8. CONF-02 no-silent-overwrite prohibition sign-off
-expected: The app never silently overwrites, auto-corrects, or migrates a user-saved limit — a year's saved numbers change only through an explicit user save in Settings for that year. (Code review found no violation; this is a judgment-tier sign-off.)
-result: [pending]
-
 ## Summary
 
 total: 8
