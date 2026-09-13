@@ -48,6 +48,9 @@ jobs:
     name: Build & Deploy careshift-pb
     needs: test
     if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    permissions:
+      contents: read
+      packages: write
     uses: CultOfTheDeadCrow/hetzner-deployment/.github/workflows/build-and-deploy.yml@main
     with:
       image: ghcr.io/cultofthedeadcrow/careshift-pb
