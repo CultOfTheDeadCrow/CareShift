@@ -54,10 +54,10 @@ Requirements for initial release. Each maps to a roadmap phase.
 
 ### Limits Configuration
 
-- [ ] **CONF-01**: User can set the per-child per-parent day limit and the per-parent overall cap
-- [ ] **CONF-02**: Limits are stored per calendar year, so changing them for one year does not alter another year's counts
+- [x] **CONF-01**: User can set the per-child per-parent day limit and the per-parent overall cap
+- [x] **CONF-02**: Limits are stored per calendar year, so changing them for one year does not alter another year's counts
 - [x] **CONF-03**: A new year inherits the previous year's limits as its starting values, editable afterward
-- [ ] **CONF-04**: Defaults are 15 per child and 35 per parent (the 2024–2026 rule); the UI notes these numbers are user-set, not legal advice
+- [x] **CONF-04**: Defaults are 15 per child and 35 per parent (the 2024–2026 rule); the UI notes these numbers are user-set, not legal advice
 
 ### Alerts
 
@@ -152,10 +152,10 @@ Which phases cover which requirements. Populated during roadmap creation.
 | QUOTA-05 | Phase 3 | Complete |
 | QUOTA-06 | Phase 3 | Complete |
 | QUOTA-07 | Phase 3 | Complete |
-| CONF-01 | Phase 3 | Pending |
-| CONF-02 | Phase 3 | Pending |
+| CONF-01 | Phase 3 | Complete |
+| CONF-02 | Phase 3 | Complete |
 | CONF-03 | Phase 3 | Complete |
-| CONF-04 | Phase 3 | Pending |
+| CONF-04 | Phase 3 | Complete |
 | ALERT-01 | Phase 3 | Complete |
 | ALERT-02 | Phase 3 | Complete |
 | ALERT-03 | Phase 3 | Complete |
