@@ -34,6 +34,7 @@ const DISCLAIMER =
 const INSTALL_ANDROID_BODY = 'Add CareShift to your home screen for quick access.';
 const INSTALL_IOS_BODY = 'Tap Share, then "Add to Home Screen" to install CareShift.';
 const INSTALL_DONE_BODY = 'CareShift is installed on this device.';
+const YEAR_SUMMARY_BODY = "Get a printable summary of a year's sick days for the Krankenkasse.";
 
 /**
  * The "Yearly limits" section (CONF-01, CONF-02, CONF-03, CONF-04, D-14). Its
@@ -371,6 +372,40 @@ function InstallAppSection() {
 }
 
 /**
+ * The "Year summary" section (EXP-01). The way in to the /summary print/share
+ * export screen. Its own year switcher is independent local state, defaulting
+ * to the current year — never shared with YearlyLimitsSection's selection
+ * (04-UI-SPEC). Because the current year is always in `availableYears` by
+ * construction (overviewYearOptions' union rule), the section renders
+ * immediately with a valid selection before any query settles — no loading
+ * gate, unlike YearlyLimitsSection's form.
+ */
+function YearSummarySection() {
+  const navigate = useNavigate();
+  const currentYear = todayYmd().slice(0, 4);
+  const [selectedYear, setSelectedYear] = useState(currentYear);
+  const entries = useEntries();
+  const yearConfigs = useYearConfigs();
+
+  const availableYears = overviewYearOptions(entries.data ?? [], yearConfigs.data ?? [], currentYear);
+
+  return (
+    <section className={styles.section}>
+      <h2 className={styles.sectionHeading}>Year summary</h2>
+      <p className={styles.disclaimer}>{YEAR_SUMMARY_BODY}</p>
+      <YearSwitcher year={selectedYear} availableYears={availableYears} onChange={setSelectedYear} />
+      <Button
+        variant="primary"
+        fullWidth
+        onClick={() => navigate(`/summary?year=${selectedYear}`)}
+      >
+        View summary
+      </Button>
+    </section>
+  );
+}
+
+/**
  * Settings — Yearly limits, Parent names, then the sign-out control (D-14,
  * D-17). Sign-out clears only this device's local token and makes no server
  * call (D-09); the dialog body says so, at the moment of the action.
@@ -394,6 +429,7 @@ export function Settings() {
       <YearlyLimitsSection />
       <ParentNamesSection />
       <InstallAppSection />
+      <YearSummarySection />
 
       <Button
         className={styles.signOut}

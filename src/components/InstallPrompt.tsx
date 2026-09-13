@@ -3,6 +3,10 @@
 // OfflineBanner's self-contained contract. Renders null when the app is
 // already standalone, when the relevant variant was dismissed, or when
 // neither platform branch is eligible.
+//
+// The `data-role="app-banner"` attribute is a print-only hook (see
+// OfflineBanner.tsx's matching comment) — 04-04's Year Summary print
+// stylesheet hides every element carrying it.
 import { useState, useSyncExternalStore } from 'react';
 
 import {
@@ -73,7 +77,7 @@ export function InstallPrompt() {
     }
 
     return (
-      <div className={styles.banner} role="status" aria-live="polite">
+      <div className={styles.banner} data-role="app-banner" role="status" aria-live="polite">
         <p className={styles.text}>{ANDROID_TEXT}</p>
         <Button variant="primary" onClick={handleInstall}>
           Install app
@@ -97,7 +101,7 @@ export function InstallPrompt() {
     }
 
     return (
-      <div className={styles.banner} role="status" aria-live="polite">
+      <div className={styles.banner} data-role="app-banner" role="status" aria-live="polite">
         <Share width={20} height={20} aria-hidden />
         <p className={styles.text}>{IOS_TEXT}</p>
         <button
