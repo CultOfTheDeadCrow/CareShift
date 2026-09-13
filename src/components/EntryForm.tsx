@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 import { todayYmd } from '../api/dates';
@@ -64,6 +64,13 @@ export interface EntryFormProps {
   parents: Parent[];
   submitting: boolean;
   saveFailed: boolean;
+  /** The offline mutation gate's helper copy (PWA-03), passed by the route —
+   *  this component owns no connectivity check of its own. Rendered in the
+   *  SAME slot as the save-failure message, mutually exclusive with it, and
+   *  disables the save control without changing its label (unlike
+   *  `submitting`, which shows "Saving…"). Every other field stays enabled;
+   *  a parent may still open the form and type while offline. */
+  offlineNotice?: ReactNode;
   onSubmit: (values: EntryFormValues) => void;
   onCancel: () => void;
   /** Edit mode only — opens the delete confirm dialog (owned by the route). */
@@ -109,6 +116,7 @@ export function EntryForm({
   parents,
   submitting,
   saveFailed,
+  offlineNotice,
   onSubmit,
   onCancel,
   onDelete,
@@ -319,7 +327,11 @@ export function EntryForm({
 
       <p className={styles.disclaimer}>{DISCLAIMER}</p>
 
-      {saveFailed ? (
+      {offlineNotice ? (
+        <p className={styles.offlineNotice} role="status">
+          {offlineNotice}
+        </p>
+      ) : saveFailed ? (
         <p className={styles.saveError} role="status" aria-live="polite">
           {SAVE_FAILED}
         </p>
@@ -339,6 +351,7 @@ export function EntryForm({
           type="submit"
           variant="primary"
           fullWidth
+          disabled={Boolean(offlineNotice)}
           inFlight={submitting}
           inFlightLabel="Saving…"
         >

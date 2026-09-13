@@ -3,8 +3,8 @@
 // the app's real providers. No implementation file is modified.
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { fireEvent } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act } from 'react';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -81,7 +81,9 @@ const PARENTS: Parent[] = [
 // the convention already established in useOnlineStatus.test.ts.
 function setOnline(value: boolean) {
   Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => value });
-  window.dispatchEvent(new Event(value ? 'online' : 'offline'));
+  act(() => {
+    window.dispatchEvent(new Event(value ? 'online' : 'offline'));
+  });
 }
 
 function makeEntry(over: Partial<Entry> = {}): Entry {
@@ -291,11 +293,10 @@ describe('PWA-03 — offline mutation gate on /history StatusSheet', () => {
     );
     await screen.findByText('Update status');
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Received' }));
-    // A disabled control blocks the click atomically (no state flip, no
-    // mutation) — asserting the selection never moved is race-free, unlike
-    // asserting on the mock alone (its own call may be scheduled a tick
-    // later by React Query).
+    // userEvent (unlike the lower-level fireEvent) honours the `disabled`
+    // attribute the same way a real browser does, so this is the reliable
+    // way to prove a disabled radio's click is a genuine no-op in jsdom.
+    await user.click(screen.getByRole('radio', { name: 'Received' }));
     expect(screen.getByRole('radio', { name: 'Pending' })).toBeChecked();
     expect(screen.getByRole('radio', { name: 'Received' })).not.toBeChecked();
     expect(h.updateEntry).not.toHaveBeenCalled();
