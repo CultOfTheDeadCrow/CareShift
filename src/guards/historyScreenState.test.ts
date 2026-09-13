@@ -22,6 +22,8 @@ const STATUS_SHEET_TSX = path.resolve(
   'components',
   'StatusSheet.tsx',
 );
+const DIALOG_TSX = path.resolve(import.meta.dirname, '..', 'components', 'Dialog.tsx');
+const MODAL_A11Y_TS = path.resolve(import.meta.dirname, '..', 'hooks', 'useModalA11y.ts');
 
 function stripComments(source: string): string {
   return source
@@ -31,6 +33,8 @@ function stripComments(source: string): string {
 
 const code = stripComments(fs.readFileSync(HISTORY_TSX, 'utf8'));
 const sheetCode = stripComments(fs.readFileSync(STATUS_SHEET_TSX, 'utf8'));
+const dialogCode = stripComments(fs.readFileSync(DIALOG_TSX, 'utf8'));
+const modalA11yCode = stripComments(fs.readFileSync(MODAL_A11Y_TS, 'utf8'));
 
 const VIEW_RE = /\bchildrenView\s*\(/;
 const FILTER_RE = /\bfilterEntries\s*\(/;
@@ -74,26 +78,43 @@ describe('History.tsx state wiring (LOG-08, D-17, D-18)', () => {
   });
 });
 
-describe('StatusSheet.tsx copies the Dialog machinery (D-20, Pattern 14)', () => {
+describe('StatusSheet.tsx reuses the Dialog machinery via the shared useModalA11y hook (D-20, Pattern 14, WR-03)', () => {
   it('portals to the document body', () => {
     expect(/createPortal\s*\(/.test(sheetCode)).toBe(true);
   });
 
-  it('has an Escape-to-close branch', () => {
-    expect(/['"]Escape['"]/.test(sheetCode)).toBe(true);
-  });
-
-  it('locks body scroll while open', () => {
-    expect(/document\.body\.style\.overflow/.test(sheetCode)).toBe(true);
-  });
-
-  it('restores focus to the opener on unmount', () => {
-    expect(/openerRef/.test(sheetCode)).toBe(true);
+  it('delegates the focus-trap/scroll-lock/opener-restore machinery to useModalA11y, rather than reimplementing it', () => {
+    expect(/\buseModalA11y\s*\(/.test(sheetCode)).toBe(true);
   });
 
   it('renders the shared StatusFields pair rather than its own radio inputs', () => {
     expect(/<StatusFields\b/.test(sheetCode)).toBe(true);
     expect(/type=["']radio["']/.test(sheetCode)).toBe(false);
+  });
+});
+
+describe('useModalA11y.ts is the single implementation of the shared modal a11y machinery (WR-03, 04-REVIEW.md)', () => {
+  it('has an Escape-to-dismiss branch', () => {
+    expect(/['"]Escape['"]/.test(modalA11yCode)).toBe(true);
+  });
+
+  it('locks body scroll while open', () => {
+    expect(/document\.body\.style\.overflow/.test(modalA11yCode)).toBe(true);
+  });
+
+  it('restores focus to the opener on unmount', () => {
+    expect(/opener\??\.focus/.test(modalA11yCode)).toBe(true);
+  });
+
+  it('neither Dialog.tsx nor StatusSheet.tsx reimplements the Escape/scroll-lock/opener-restore logic itself', () => {
+    expect(/['"]Escape['"]/.test(dialogCode)).toBe(false);
+    expect(/document\.body\.style\.overflow/.test(dialogCode)).toBe(false);
+    expect(/['"]Escape['"]/.test(sheetCode)).toBe(false);
+    expect(/document\.body\.style\.overflow/.test(sheetCode)).toBe(false);
+  });
+
+  it('Dialog.tsx also delegates to useModalA11y — the machinery has exactly one implementation, not two', () => {
+    expect(/\buseModalA11y\s*\(/.test(dialogCode)).toBe(true);
   });
 });
 
