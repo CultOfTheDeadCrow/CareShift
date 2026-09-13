@@ -11,8 +11,10 @@ import { ListRow } from '../components/ListRow';
 import { SkeletonRow } from '../components/SkeletonRow';
 import { useChildMutations, useChildren } from '../hooks/useChildren';
 import type { Child } from '../hooks/useChildren';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { bornLine, isActive } from '../lib/childDisplay';
 import { childrenView } from '../lib/childrenViewState';
+import { OFFLINE_GATE_COPY } from '../lib/offlineCopy';
 import styles from './Children.module.css';
 
 const LOAD_FAILED = "Couldn't load your children. Check your connection, then retry.";
@@ -26,6 +28,11 @@ type FormState = { kind: 'add' } | { kind: 'edit'; child: Child } | null;
 export function Children() {
   const { data, isPending, isError, refetch } = useChildren();
   const { add, edit, archive, restore } = useChildMutations();
+
+  // The offline mutation gate (PWA-03) — the add/edit form's own submit
+  // control and the archive dialog's confirm both gate on this; opening the
+  // form or the archive dialog is pure navigation and stays enabled.
+  const online = useOnlineStatus();
 
   const [form, setForm] = useState<FormState>(null);
   const [archiveTarget, setArchiveTarget] = useState<Child | null>(null);
@@ -131,6 +138,7 @@ export function Children() {
               }
               submitting={activeMutation.isPending}
               saveFailed={activeMutation.isError}
+              offlineNotice={online ? undefined : OFFLINE_GATE_COPY}
               onSubmit={handleSubmit}
               onCancel={() => openForm(null)}
             />
@@ -196,12 +204,17 @@ export function Children() {
         cancelLabel={archiveTarget ? `Keep ${archiveTarget.name}` : 'Keep'}
         confirmVariant="destructive"
         confirmInFlight={archive.isPending}
+        confirmDisabled={!online}
         onConfirm={confirmArchive}
         onCancel={closeArchiveDialog}
       >
         Their sick-day history stays saved. You can restore them anytime from the
         Archived list.
-        {archive.isError ? <span className={styles.dialogError}>{SAVE_FAILED}</span> : null}
+        {!online ? (
+          <p className={styles.offlineNotice}>{OFFLINE_GATE_COPY}</p>
+        ) : archive.isError ? (
+          <span className={styles.dialogError}>{SAVE_FAILED}</span>
+        ) : null}
       </Dialog>
     </main>
   );

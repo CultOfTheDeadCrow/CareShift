@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 
 import { childInput } from '../schemas/child';
 import { Button } from './Button';
@@ -18,6 +18,11 @@ export interface ChildFormProps {
   submitting: boolean;
   /** The last save attempt failed — show the inline save-failure message. */
   saveFailed: boolean;
+  /** The offline mutation gate's helper copy (PWA-03), passed by the route —
+   *  this component owns no connectivity check of its own. Rendered in the
+   *  SAME slot as the save-failure message, mutually exclusive with it, and
+   *  disables the save control without changing its label. */
+  offlineNotice?: ReactNode;
   onSubmit: (values: ChildFormValues) => void;
   onCancel: () => void;
 }
@@ -32,6 +37,7 @@ export function ChildForm({
   initial,
   submitting,
   saveFailed,
+  offlineNotice,
   onSubmit,
   onCancel,
 }: ChildFormProps) {
@@ -113,7 +119,11 @@ export function ChildForm({
         ) : null}
       </div>
 
-      {saveFailed ? (
+      {offlineNotice ? (
+        <p className={styles.offlineNotice} role="status">
+          {offlineNotice}
+        </p>
+      ) : saveFailed ? (
         <p className={styles.saveError} role="status" aria-live="polite">
           {SAVE_FAILED}
         </p>
@@ -127,6 +137,7 @@ export function ChildForm({
           type="submit"
           variant="primary"
           fullWidth
+          disabled={Boolean(offlineNotice)}
           inFlight={submitting}
           inFlightLabel={inFlightLabel}
         >

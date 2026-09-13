@@ -9,10 +9,12 @@ import { Dialog } from '../components/Dialog';
 import { Input } from '../components/Input';
 import { YearSwitcher } from '../components/YearSwitcher';
 import { useEntries } from '../hooks/useEntries';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useParentMutations, useParents } from '../hooks/useParents';
 import { sessionQueryKey } from '../hooks/useSession';
 import { useYearConfigMutations, useYearConfigs } from '../hooks/useYearConfigs';
 import { todayYmd } from '../api/dates';
+import { OFFLINE_GATE_COPY } from '../lib/offlineCopy';
 import { overviewYearOptions } from '../lib/quota/yearOptions';
 import { resolveYearConfig } from '../lib/quota/yearConfig';
 import { canInstall, promptInstall, subscribeInstallAvailability } from '../platform/installPrompt';
@@ -45,6 +47,11 @@ function YearlyLimitsSection() {
   const entries = useEntries();
   const yearConfigs = useYearConfigs();
   const { upsert } = useYearConfigMutations();
+
+  // The offline mutation gate (PWA-03) — this section owns its own gate line,
+  // matching how it already owns its own error/success copy. The year
+  // switcher is local state, never gated.
+  const online = useOnlineStatus();
 
   const [perChildLimit, setPerChildLimit] = useState('');
   const [perParentCap, setPerParentCap] = useState('');
@@ -170,7 +177,11 @@ function YearlyLimitsSection() {
             </p>
           ) : null}
 
-          {upsert.isError ? <p className={styles.saveError}>{SAVE_FAILED}</p> : null}
+          {!online ? (
+            <p className={styles.disclaimer}>{OFFLINE_GATE_COPY}</p>
+          ) : upsert.isError ? (
+            <p className={styles.saveError}>{SAVE_FAILED}</p>
+          ) : null}
           {saved ? (
             <p className={styles.saveSuccess}>{`Limits saved for ${savedYear}.`}</p>
           ) : null}
@@ -179,6 +190,7 @@ function YearlyLimitsSection() {
             type="submit"
             variant="primary"
             fullWidth
+            disabled={!online}
             inFlight={upsert.isPending}
             inFlightLabel="Saving…"
           >
@@ -199,6 +211,10 @@ function ParentNamesSection() {
   const parentsQuery = useParents();
   const firstMutation = useParentMutations().rename;
   const secondMutation = useParentMutations().rename;
+
+  // The offline mutation gate (PWA-03) — this section owns its own gate line,
+  // independent of YearlyLimitsSection's.
+  const online = useOnlineStatus();
 
   const parents = parentsQuery.data ?? [];
   const first = parents[0];
@@ -292,12 +308,17 @@ function ParentNamesSection() {
             }}
           />
 
-          {saved ? <p className={styles.saveSuccess}>Names updated.</p> : null}
+          {!online ? (
+            <p className={styles.disclaimer}>{OFFLINE_GATE_COPY}</p>
+          ) : saved ? (
+            <p className={styles.saveSuccess}>Names updated.</p>
+          ) : null}
 
           <Button
             type="submit"
             variant="primary"
             fullWidth
+            disabled={!online}
             inFlight={submitting}
             inFlightLabel="Saving…"
           >
