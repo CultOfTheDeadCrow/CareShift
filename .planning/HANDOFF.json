@@ -1,33 +1,26 @@
 {
   "version": "1.0",
-  "timestamp": "2026-09-12T06:58:28.337Z",
-  "phase": "03",
-  "phase_name": "Quota Overview, Limits & Alerts",
-  "phase_dir": ".planning/phases/03-quota-overview-limits-alerts",
-  "plan": 2,
-  "task": 0,
-  "total_tasks": 0,
+  "timestamp": "2026-09-13T11:19:54.460Z",
+  "phase": "04",
+  "phase_name": "Home-Screen App, Offline Viewing & Year Summary",
+  "phase_dir": ".planning/phases/04-home-screen-app-offline-viewing-year-summary",
+  "plan": 1,
+  "task": 2,
+  "total_tasks": 2,
   "status": "paused",
   "completed_tasks": [
-    {"id": "03-01", "name": "Tracer — quota engine + Overview cards", "status": "done", "commit": "eed6db7"}
+    {"id": 1, "name": "Tracer — installable PWA manifest, self-updating SW, offline query cache", "status": "done", "commit": "b5d271d (feat), 171a797 (RED test)"}
   ],
   "remaining_tasks": [
-    {"id": "03-02", "name": "Quota state markers (ok/near/at-limit/over) on the grid", "status": "not_started", "wave": 2},
-    {"id": "03-03", "name": "Year switcher + needs-attention list", "status": "not_started", "wave": 3},
-    {"id": "03-04", "name": "Over-limit save confirm dialog", "status": "not_started", "wave": 3},
-    {"id": "03-05", "name": "Settings: yearly limits config + parent rename", "status": "not_started", "wave": 4}
+    {"id": 2, "name": "useOnlineStatus, relativeTime, app-wide OfflineBanner", "status": "in_progress", "progress": "RED commit dc2f5e9 done (failing tests for useOnlineStatus/relativeTime/OfflineBanner). GREEN phase in progress: src/components/icons/index.tsx modified + src/components/OfflineBanner.tsx, src/hooks/useOnlineStatus.ts, src/lib/relativeTime.ts written but UNCOMMITTED in the worktree at time of pause."}
   ],
-  "blockers": [
-    {"description": "Assumption A1 (per-parent cap counts distinct dates across children, not per-child union) awaits end-of-phase human confirmation — flagged in 03-01-SUMMARY.md flagged_assumptions", "type": "human_action", "workaround": "none needed yet; confirm before phase verification"}
-  ],
+  "blockers": [],
   "async_jobs": [],
-  "human_actions_pending": [
-    {"action": "Confirm Assumption A1 (per-parent cap distinct-date semantics across children) before Phase 3 verification/ship", "context": "03-01-SUMMARY.md flagged this as an open assumption the tracer's engine encodes; later plans build on it", "blocking": false}
+  "human_actions_pending": [],
+  "decisions": [],
+  "uncommitted_files": [
+    "(in worktree .claude/worktrees/agent-a63c80bdd4af253db, NOT main checkout) src/components/icons/index.tsx (modified), src/components/OfflineBanner.tsx (new), src/hooks/useOnlineStatus.ts (new), src/lib/relativeTime.ts (new)"
   ],
-  "decisions": [
-    {"decision": "Overview.flows.test.tsx scopes vi.useFakeTimers to { toFake: ['Date'] } rather than faking all timers", "rationale": "faking all timers froze testing-library's internal findByText/waitFor timers, causing test timeouts", "phase": "03"}
-  ],
-  "uncommitted_files": [],
-  "next_action": "Run /gsd-execute-phase 3 to resume — it will detect Wave 1 (03-01) complete and dispatch Wave 2 (03-02) next.",
-  "context_notes": "Executed via /gsd-execute-phase 3 with harness-worktree isolation. Wave 1 (03-01, the tracer slice) ran in an isolated worktree, completed cleanly (2/2 tasks, 5 commits), was merged back to main and cleaned up, and all shared docs (STATE.md, ROADMAP.md, REQUIREMENTS.md) were updated and committed by the orchestrator (commit eed6db7). Paused here at a clean wave boundary before dispatching Wave 2. No in-flight worktrees remain — `git worktree list` shows only the main tree."
+  "next_action": "Check whether background subagent a63c80bdd4af253db (gsd-executor, Wave 1 / plan 04-01) is still running via ListAgents before doing anything else. If still running: wait for its completion notification, do not re-dispatch. If it has completed or died: inspect worktree at .claude/worktrees/agent-a63c80bdd4af253db (branch worktree-agent-a63c80bdd4af253db, forked from bd30d25e1ddf6235b21843ea3ee5f882379949ad) for a committed SUMMARY.md; if present, run the record-agent + cleanup-wave merge steps below and continue to Wave 2 (plan 04-02); if absent and the agent is dead, decide whether to resume the worktree manually (finish Task 2's GREEN commit + SUMMARY.md) or discard and re-dispatch a fresh executor for 04-01 from the same base.",
+  "context_notes": "Running /gsd-execute-phase 4 (CareShift). Phase 4 has 4 plans across 4 waves, each wave = 1 plan, strictly sequential (04-01 -> 04-02 -> 04-03 -> 04-04 via depends_on). Isolation model resolved to harness-worktree (Claude Code isolation=\"worktree\"). Dispatched Wave 1 (plan 04-01, the PWA/offline-banner tracer plan) as a background gsd-executor subagent in its own worktree; it was still running when /gsd-pause-work was invoked. STATE.md was already updated via `gsd_run query state.begin-phase --phase 04` before dispatch (Status/Last Activity/Current focus reflect phase-4-started; this predates the pause and is fine to keep). No worktree merge has happened yet — main is still exactly at bd30d25 (the phase-4-planned commit). A wave-scoped worktree manifest was created at a scratchpad tmp path for this session only (not durable across sessions) — a resuming session should just re-derive worktree state via `git worktree list` / `git -C <worktree> log` rather than trying to recover that manifest file."
 }
