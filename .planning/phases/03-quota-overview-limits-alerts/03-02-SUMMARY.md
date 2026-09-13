@@ -199,6 +199,17 @@ None — no external service configuration required.
 - `QuotaStateMarker` and the two derived colour tokens are ready for reuse wherever a quota state needs the same treatment (e.g., a future needs-attention or dialog surface, if ever needed — not currently planned).
 - One open item carried forward: the Check C 320px visual check (see Known Stubs) — no blocker, since the underlying CSS and text-content behavior are both test-covered; only the pixel-level rendering is unconfirmed.
 
+## Self-Check: PASSED
+
+- FOUND: src/lib/quota/state.ts
+- FOUND: src/lib/quota/state.test.ts
+- FOUND: src/components/QuotaStateMarker.tsx
+- FOUND: src/components/QuotaStateMarker.module.css
+- FOUND: .planning/phases/03-quota-overview-limits-alerts/03-02-SUMMARY.md
+- FOUND commit: 948deb6 (feat, Task 1)
+- FOUND commit: ee969fb (feat, Task 2)
+- FOUND commit: 98857f5 (docs, this summary)
+
 ---
 *Phase: 03-quota-overview-limits-alerts*
 *Completed: 2026-09-13*
