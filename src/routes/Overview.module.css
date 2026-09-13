@@ -24,6 +24,21 @@
   gap: var(--space-sm);
 }
 
+/* CONF-03 read-time inheritance note (D-16) — shown above the grid when the
+   viewed year has no year_configs row of its own. */
+.inheritedNote {
+  font-size: var(--text-label);
+  font-weight: var(--font-regular);
+  line-height: var(--leading-label);
+  color: var(--color-text-secondary);
+}
+
+.inheritedLink {
+  color: var(--color-accent);
+  font-weight: var(--font-semibold);
+  text-decoration: none;
+}
+
 /* Zero-children empty state (D-08) — replaces the CTA, grid and needs-
    attention section entirely; mirrors the Children screen's own empty state. */
 .empty {
