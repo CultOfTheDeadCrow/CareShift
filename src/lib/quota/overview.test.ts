@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Child, Entry, Parent } from '../../api/types';
+import type { Child, Entry, Parent, YearConfig } from '../../api/types';
 import { buildOverview } from './overview';
+import { resolveYearConfig } from './yearConfig';
 import type { ResolvedLimits } from './yearConfig';
 
 function child(over: Partial<Child>): Child {
@@ -58,8 +59,8 @@ describe('buildOverview — the pure Overview view-model (D-03)', () => {
 
     expect(model.childCards.map((c) => c.childId)).toEqual(['c1', 'c2']);
     expect(model.childCards[0].cells).toEqual([
-      { parentId: 'p1', parentName: 'Anna', used: 1, limit: 15 },
-      { parentId: 'p2', parentName: 'Ben', used: 0, limit: 15 },
+      { parentId: 'p1', parentName: 'Anna', used: 1, limit: 15, state: 'ok', remaining: 14, over: 0 },
+      { parentId: 'p2', parentName: 'Ben', used: 0, limit: 15, state: 'ok', remaining: 15, over: 0 },
     ]);
   });
 
@@ -87,5 +88,115 @@ describe('buildOverview — the pure Overview view-model (D-03)', () => {
     const parents = [parent({ id: 'p1' })];
     const model = buildOverview({ entries: [], children, parents, year: '2026', limits: LIMITS });
     expect(model.childCards[0].archived).toBe(true);
+  });
+});
+
+describe('buildOverview — capByParent, the per-parent overall-cap row set (D-06, QUOTA-02)', () => {
+  it('yields one cap row per parent in parents order, using QUOTA_NEAR_PARENT for state', () => {
+    const children = [child({ id: 'c1' })];
+    const parents = [
+      parent({ id: 'p1', displayName: 'Anna' }),
+      parent({ id: 'p2', displayName: 'Ben' }),
+    ];
+    const entries = [
+      entry({ childId: 'c1', parentId: 'p1', startDate: '2026-03-02', endDate: '2026-03-02' }),
+    ];
+
+    const model = buildOverview({ entries, children, parents, year: '2026', limits: LIMITS });
+
+    expect(model.capByParent).toEqual([
+      { parentId: 'p1', parentName: 'Anna', used: 1, cap: 35, state: 'ok', remaining: 34, over: 0 },
+      { parentId: 'p2', parentName: 'Ben', used: 0, cap: 35, state: 'ok', remaining: 35, over: 0 },
+    ]);
+  });
+
+  it('builds cap: 0 rows (never NaN) when limits is null', () => {
+    const children = [child({ id: 'c1' })];
+    const parents = [parent({ id: 'p1' })];
+    const model = buildOverview({ entries: [], children, parents, year: '2026', limits: null });
+    expect(model.capByParent[0]).toEqual({
+      parentId: 'p1',
+      parentName: 'Anna',
+      used: 0,
+      cap: 0,
+      state: 'at_limit',
+      remaining: 0,
+      over: 0,
+    });
+  });
+
+  it('the ROADMAP "both meters" fixture: a parent under every per-child limit but over the overall cap', () => {
+    // Small limits so the fixture is legible: perChildLimit 15, perParentCap 8.
+    const smallCapLimits: ResolvedLimits = {
+      perChildLimit: 15,
+      perParentCap: 8,
+      sourceYear: 2026,
+      isInherited: false,
+    };
+    const children = [child({ id: 'c1', name: 'Mila' }), child({ id: 'c2', name: 'Jonas' })];
+    const parents = [parent({ id: 'p1', displayName: 'Anna' })];
+    const entries = [
+      // 5 distinct days on c1, 5 distinct days on c2 (non-overlapping dates) —
+      // each per-child cell is well under 15, but the union is 10 > 8 (cap).
+      entry({ childId: 'c1', parentId: 'p1', startDate: '2026-01-01', endDate: '2026-01-05' }),
+      entry({ childId: 'c2', parentId: 'p1', startDate: '2026-02-01', endDate: '2026-02-05' }),
+    ];
+
+    const model = buildOverview({
+      entries,
+      children,
+      parents,
+      year: '2026',
+      limits: smallCapLimits,
+    });
+
+    // Every per-child cell for this parent is ok/near — never at_limit/over.
+    for (const card of model.childCards) {
+      const cell = card.cells.find((c) => c.parentId === 'p1')!;
+      expect(cell.used).toBe(5);
+      expect(['ok', 'near']).toContain(cell.state);
+    }
+
+    // The parent's cap row is over: used=10, cap=8, over=2.
+    const capRow = model.capByParent.find((r) => r.parentId === 'p1')!;
+    expect(capRow.used).toBe(10);
+    expect(capRow.state).toBe('over');
+    expect(capRow.over).toBe(2);
+  });
+
+  it('adding a 2027 year_configs row leaves the model built for 2026 deep-equal to before the row existed (CONF-02)', () => {
+    const configsBefore: YearConfig[] = [
+      { id: 'yc1', year: 2026, perChildLimit: 15, perParentCap: 35 },
+    ];
+    const configsAfter: YearConfig[] = [
+      ...configsBefore,
+      { id: 'yc2', year: 2027, perChildLimit: 10, perParentCap: 25 },
+    ];
+
+    const children = [child({ id: 'c1' })];
+    const parents = [parent({ id: 'p1' })];
+    const entries = [entry({ childId: 'c1', parentId: 'p1' })];
+
+    const limitsBefore = resolveYearConfig(configsBefore, 2026);
+    const limitsAfter = resolveYearConfig(configsAfter, 2026);
+    expect(limitsAfter).toEqual(limitsBefore);
+
+    const modelBefore = buildOverview({ entries, children, parents, year: '2026', limits: limitsBefore });
+    const modelAfter = buildOverview({ entries, children, parents, year: '2026', limits: limitsAfter });
+    expect(modelAfter).toEqual(modelBefore);
+  });
+
+  it('two overlapping episodes for the same parent across different children contribute their shared date once to the cap row', () => {
+    const children = [child({ id: 'c1', name: 'Mila' }), child({ id: 'c2', name: 'Jonas' })];
+    const parents = [parent({ id: 'p1' })];
+    const entries = [
+      entry({ childId: 'c1', parentId: 'p1', startDate: '2026-03-02', endDate: '2026-03-02' }),
+      entry({ childId: 'c2', parentId: 'p1', startDate: '2026-03-02', endDate: '2026-03-02' }),
+    ];
+
+    const model = buildOverview({ entries, children, parents, year: '2026', limits: LIMITS });
+
+    const capRow = model.capByParent.find((r) => r.parentId === 'p1')!;
+    expect(capRow.used).toBe(1);
   });
 });
