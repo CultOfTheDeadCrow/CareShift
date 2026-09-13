@@ -2,6 +2,11 @@
 // no props, no wrapping conditional at the call site — the same "no
 // prop-drilling for cross-cutting state" pattern BottomNav already uses.
 // Mounted once in App.tsx, inside RequireSession, above `.content`.
+//
+// The `data-role="app-banner"` attribute is a print-only hook: 04-04's Year
+// Summary screen (`src/routes/YearSummary.module.css`) hides every element
+// carrying it under `@media print`, so a printed/PDF'd summary shows only the
+// title and the per-child sections, never this app-shell chrome.
 import { useState } from 'react';
 
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
@@ -38,7 +43,7 @@ export function OfflineBanner() {
 
   if (lastSynced === 0) {
     return (
-      <div className={styles.banner} role="status" aria-live="polite">
+      <div className={styles.banner} data-role="app-banner" role="status" aria-live="polite">
         <div className={styles.row}>
           <OfflineIcon width={16} height={16} />
           <p className={styles.primary}>{NOTHING_SYNCED_YET}</p>
@@ -48,7 +53,7 @@ export function OfflineBanner() {
   }
 
   return (
-    <div className={styles.banner} role="status" aria-live="polite">
+    <div className={styles.banner} data-role="app-banner" role="status" aria-live="polite">
       <button
         type="button"
         className={styles.toggle}
