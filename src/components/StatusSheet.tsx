@@ -3,6 +3,8 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { NoteStatus, SubmissionStatus } from '../hooks/useEntries';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { OFFLINE_GATE_COPY } from '../lib/offlineCopy';
 import { Button } from './Button';
 import { Close } from './icons';
 import { StatusFields } from './StatusFields';
@@ -54,6 +56,10 @@ export function StatusSheet({
   const openerRef = useRef<HTMLElement | null>(null);
   const id = useId();
   const titleId = `${id}-title`;
+
+  // The offline mutation gate (PWA-03) — self-contained, like every other
+  // gated surface; no prop-drilling from History.tsx.
+  const online = useOnlineStatus();
 
   const handleKeyDown = useCallback(
     (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -134,11 +140,18 @@ export function StatusSheet({
           {SHEET_TITLE}
         </h2>
 
+        {!online ? (
+          <p className={styles.offlineNotice} role="status">
+            {OFFLINE_GATE_COPY}
+          </p>
+        ) : null}
+
         <StatusFields
           noteStatus={noteStatus}
           submissionStatus={submissionStatus}
           onNoteChange={onNoteChange}
           onSubmissionChange={onSubmissionChange}
+          disabled={!online}
           error={error}
         />
 

@@ -4,8 +4,9 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { act } from 'react';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Entry } from '../api/types';
 import type { Child, Parent } from '../api/types';
@@ -75,6 +76,16 @@ const PARENTS: Parent[] = [
   { id: 'p2', displayName: 'Dad' },
 ];
 
+// The offline mutation gate (PWA-03). Stub the connectivity signal and
+// dispatch the real browser event so useOnlineStatus() picks it up, mirroring
+// the convention already established in useOnlineStatus.test.ts.
+function setOnline(value: boolean) {
+  Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => value });
+  act(() => {
+    window.dispatchEvent(new Event(value ? 'online' : 'offline'));
+  });
+}
+
 function makeEntry(over: Partial<Entry> = {}): Entry {
   return {
     id: 'e1',
@@ -101,6 +112,9 @@ function renderApp(initialEntries: string[]) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={initialEntries}>
+        <nav>
+          <Link to="/log">nav-log</Link>
+        </nav>
         <Routes>
           <Route path="/log" element={<Log />} />
           <Route path="/history" element={<History />} />
@@ -135,6 +149,10 @@ beforeEach(() => {
     h.store.entries[idx] = updated;
     return updated;
   });
+});
+
+afterEach(() => {
+  setOnline(true);
 });
 
 describe('WINDOWS #9 — History filters and empty states', () => {
@@ -240,5 +258,71 @@ describe('WINDOWS #10 — inline status write reverts on failure', () => {
     expect(screen.getByRole('radio', { name: 'Received' })).not.toBeChecked();
     // Row badge reverted.
     expect(within(row).getByText('Note pending')).toBeInTheDocument();
+  });
+});
+
+describe('PWA-03 — offline mutation gate on /history StatusSheet', () => {
+  const OFFLINE_GATE_TEXT = "You're offline — connect to make changes.";
+
+  it('disables the status options and shows the gate copy once while offline', async () => {
+    setOnline(false);
+    const user = userEvent.setup();
+    h.store.entries = [makeEntry({ id: 'a1' })];
+    renderApp(['/history']);
+
+    const range = formatDateRange(`${CUR}-05-10`, `${CUR}-05-10`);
+    await user.click(
+      await screen.findByRole('button', { name: `Update status for Mila, ${range}` }),
+    );
+    await screen.findByText('Update status');
+
+    expect(screen.getByRole('radio', { name: 'Received' })).toBeDisabled();
+    expect(screen.getByRole('radio', { name: 'Pending' })).toBeDisabled();
+    expect(screen.getAllByText(OFFLINE_GATE_TEXT)).toHaveLength(1);
+  });
+
+  it('calls no API mock and leaves the selection untouched when a disabled status option is clicked while offline', async () => {
+    setOnline(false);
+    const user = userEvent.setup();
+    h.store.entries = [makeEntry({ id: 'a1' })];
+    renderApp(['/history']);
+
+    const range = formatDateRange(`${CUR}-05-10`, `${CUR}-05-10`);
+    await user.click(
+      await screen.findByRole('button', { name: `Update status for Mila, ${range}` }),
+    );
+    await screen.findByText('Update status');
+
+    // userEvent (unlike the lower-level fireEvent) honours the `disabled`
+    // attribute the same way a real browser does, so this is the reliable
+    // way to prove a disabled radio's click is a genuine no-op in jsdom.
+    await user.click(screen.getByRole('radio', { name: 'Received' }));
+    expect(screen.getByRole('radio', { name: 'Pending' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Received' })).not.toBeChecked();
+    expect(h.updateEntry).not.toHaveBeenCalled();
+  });
+
+  it('enables the status options and hides the gate copy while online', async () => {
+    const user = userEvent.setup();
+    h.store.entries = [makeEntry({ id: 'a1' })];
+    renderApp(['/history']);
+
+    const range = formatDateRange(`${CUR}-05-10`, `${CUR}-05-10`);
+    await user.click(
+      await screen.findByRole('button', { name: `Update status for Mila, ${range}` }),
+    );
+    await screen.findByText('Update status');
+
+    expect(screen.getByRole('radio', { name: 'Received' })).not.toBeDisabled();
+    expect(screen.queryByText(OFFLINE_GATE_TEXT)).not.toBeInTheDocument();
+  });
+
+  it('still allows navigating away from History while offline', async () => {
+    setOnline(false);
+    const user = userEvent.setup();
+    renderApp(['/history']);
+
+    await user.click(await screen.findByRole('link', { name: 'nav-log' }));
+    expect(await screen.findByRole('heading', { name: 'Log a sick day' })).toBeInTheDocument();
   });
 });

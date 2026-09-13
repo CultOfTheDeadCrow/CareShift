@@ -15,11 +15,13 @@ import { SkeletonRow } from '../components/SkeletonRow';
 import { useChildren } from '../hooks/useChildren';
 import { useEntries, useEntryMutations } from '../hooks/useEntries';
 import type { Entry } from '../hooks/useEntries';
+import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { useParents } from '../hooks/useParents';
 import { useYearConfigs } from '../hooks/useYearConfigs';
 import { isActive } from '../lib/childDisplay';
 import { formatDateRange } from '../lib/entryDisplay';
 import { findOverlap } from '../lib/entryOverlap';
+import { OFFLINE_GATE_COPY } from '../lib/offlineCopy';
 import { findOverLimit } from '../lib/quota/overLimit';
 import { resolveYearConfig } from '../lib/quota/yearConfig';
 import { getLastUsed, setLastUsed } from '../platform/prefs';
@@ -115,6 +117,11 @@ export function Log() {
   const entries = useEntries();
   const yearConfigs = useYearConfigs();
   const { add, edit, remove } = useEntryMutations();
+
+  // The offline mutation gate (PWA-03) — the save control disables and shows
+  // the shared helper line the moment connectivity drops; nothing else on
+  // this screen is gated (a parent may still open the form and type offline).
+  const online = useOnlineStatus();
 
   const [deleteOpen, setDeleteOpen] = useState(false);
   // The clashing episode held while the overlap warning is open, plus the form
@@ -411,6 +418,7 @@ export function Log() {
             parents={parentList}
             submitting={submitting}
             saveFailed={saveFailed}
+            offlineNotice={online ? undefined : OFFLINE_GATE_COPY}
             onSubmit={handleSubmit}
             onCancel={() => navigate(-1)}
             onDelete={mode === 'edit' ? openDelete : undefined}
