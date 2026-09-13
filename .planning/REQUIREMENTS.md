@@ -73,10 +73,10 @@ Requirements for initial release. Each maps to a roadmap phase.
 
 ### PWA
 
-- [ ] **PWA-01**: The app can be installed to a phone home screen with an icon and name
-- [ ] **PWA-02**: When offline, the app opens and shows the last-synced data read-only
+- [x] **PWA-01**: The app can be installed to a phone home screen with an icon and name
+- [x] **PWA-02**: When offline, the app opens and shows the last-synced data read-only
 - [ ] **PWA-03**: When offline, actions that change data are disabled with a clear "you're offline" message
-- [ ] **PWA-04**: After a new version is deployed, an installed app picks it up without a stale shell
+- [x] **PWA-04**: After a new version is deployed, an installed app picks it up without a stale shell
 
 ## v2 Requirements
 
@@ -160,10 +160,10 @@ Which phases cover which requirements. Populated during roadmap creation.
 | ALERT-02 | Phase 3 | Complete |
 | ALERT-03 | Phase 3 | Complete |
 | ALERT-04 | Phase 3 | Complete |
-| PWA-01 | Phase 4 | Pending |
-| PWA-02 | Phase 4 | Pending |
+| PWA-01 | Phase 4 | Complete |
+| PWA-02 | Phase 4 | Complete |
 | PWA-03 | Phase 4 | Pending |
-| PWA-04 | Phase 4 | Pending |
+| PWA-04 | Phase 4 | Complete |
 | EXP-01 | Phase 4 | Pending |
 | EXP-02 | Phase 4 | Pending |
 
