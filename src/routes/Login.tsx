@@ -64,7 +64,23 @@ export function Login() {
     setErrorKind(null);
     try {
       await login(email, password);
-      await queryClient.invalidateQueries({ queryKey: sessionQueryKey });
+      // `refetchType: 'all'` is load-bearing, not a default spelled out. While
+      // this form is on screen the session query has NO observers — `/login` is
+      // a sibling of the `RequireSession` layout route, and that gate is the
+      // only `useSession()` consumer — so the query is INACTIVE. TanStack v5
+      // defaults an invalidation's refetch to `type: 'active'`, which would
+      // match nothing here: the probe would be skipped, this `await` would
+      // resolve instantly, and `navigate('/')` would hand the gate the stale
+      // `null` cached by the cold `/` -> `/login` bounce or by a sign-out. The
+      // gate reads that null on its first render (`isPending` is false as soon
+      // as any value is cached) and bounces straight back, remounting this form
+      // with its fields reset and nothing thrown — the "login takes two
+      // submits" bug. `'all'` includes inactive queries, so `getSession()`
+      // actually runs and lands in the cache before we navigate.
+      await queryClient.invalidateQueries({
+        queryKey: sessionQueryKey,
+        refetchType: 'all',
+      });
       navigate('/', { replace: true });
     } catch (err) {
       setErrorKind(classifyError(err));

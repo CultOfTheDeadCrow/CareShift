@@ -27,7 +27,7 @@ import styles from './App.module.css';
  * redirects to the login route; a live session renders the authenticated
  * shell with the bottom nav fixed at the bottom.
  */
-function RequireSession() {
+export function RequireSession() {
   const { data: session, isPending } = useSession();
   const { offlineReady, dismiss } = useOfflineReady();
 
