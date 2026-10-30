@@ -4,7 +4,8 @@
 # Pages).
 #
 # PB_VERSION is pinned to the release verified current at execution time
-# (2026-08-28): https://github.com/pocketbase/pocketbase/releases/v0.40.1
+# (2026-10-30): https://github.com/pocketbase/pocketbase/releases/v0.40.6 — bumped from 0.40.1
+# for Go 1.27.3 / golang.org/x/net security fixes flagged by hetzner-deployment's Trivy scan.
 # Re-verify this pin before rebuilding if more than ~2 weeks have passed,
 # per 01-RESEARCH.md's stated freshness window for PocketBase-specific facts.
 
@@ -25,7 +26,7 @@ RUN npm run build
 
 # --- PocketBase binary ---
 FROM alpine:3.20 AS pb-build
-ARG PB_VERSION=0.40.1
+ARG PB_VERSION=0.40.6
 
 RUN apk add --no-cache unzip ca-certificates
 
