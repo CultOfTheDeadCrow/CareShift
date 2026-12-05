@@ -35,7 +35,8 @@ RUN unzip /tmp/pb.zip -d /pb/
 
 # --- Runtime ---
 FROM alpine:3.20
-RUN apk add --no-cache ca-certificates
+# alpine:3.20 can lag Alpine security fixes (e.g. musl CVE-2026-107891); upgrade on build.
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
 WORKDIR /pb
 COPY --from=pb-build /pb/pocketbase ./pocketbase
 COPY ./pb_migrations ./pb_migrations
