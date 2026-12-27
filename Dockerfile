@@ -15,7 +15,7 @@
 # value into the built JS. hetzner-deployment's CI dispatch never sees this repo's build
 # step, so it's supplied here via build-args in .github/workflows/deploy.yml, not in a
 # runtime env var on the deployed container.
-FROM node:22-alpine AS frontend-build
+FROM node:26-alpine AS frontend-build
 ARG VITE_PB_URL
 ENV VITE_PB_URL=${VITE_PB_URL}
 WORKDIR /app
