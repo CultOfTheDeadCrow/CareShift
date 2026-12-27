@@ -25,7 +25,7 @@ COPY . .
 RUN npm run build
 
 # --- PocketBase binary ---
-FROM alpine:3.20 AS pb-build
+FROM alpine:3.25 AS pb-build
 ARG PB_VERSION=0.40.6
 
 RUN apk add --no-cache unzip ca-certificates
@@ -34,7 +34,7 @@ ADD https://github.com/pocketbase/pocketbase/releases/download/v${PB_VERSION}/po
 RUN unzip /tmp/pb.zip -d /pb/
 
 # --- Runtime ---
-FROM alpine:3.20
+FROM alpine:3.25
 # alpine:3.20 can lag Alpine security fixes (e.g. musl CVE-2026-107891); upgrade on build.
 RUN apk upgrade --no-cache && apk add --no-cache ca-certificates
 WORKDIR /pb
