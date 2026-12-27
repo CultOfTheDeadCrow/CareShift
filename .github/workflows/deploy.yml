@@ -51,7 +51,7 @@ jobs:
     permissions:
       contents: read
       packages: write
-    uses: CultOfTheDeadCrow/hetzner-deployment/.github/workflows/build-and-deploy.yml@main
+    uses: ./.github/workflows/build-and-deploy.yml
     with:
       image: ghcr.io/cultofthedeadcrow/careshift-pb
       context: .
